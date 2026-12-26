@@ -19,7 +19,7 @@ public struct AnthropicAdminAdapter: UsageAdapter {
             let costs: [CostRow] = try await pages("cost_report", group: "description", start: start, key: key)
             try store.save(.init(records: usage.map(\.record)))
             try store.replaceBilled(costs.compactMap(\.billed), source: source, from: Days.key(start, in: Days.utc))
-        } catch let f as HTTPFailure { throw f.explained(denied: "A chave não é de administração") }
+        } catch let f as HTTPFailure { throw f.explained(denied: "This is not an admin key") }
         return .connected
     }
 
@@ -55,7 +55,7 @@ public struct AnthropicAdminAdapter: UsageAdapter {
 
 private extension AnthropicAdminAdapter.Dated where R == AnthropicAdminAdapter.Usage {
     var record: UsageRecord {
-        let model = result.model ?? "Sem modelo"
+        let model = result.model ?? "No model"
         // The report counts tokens, not requests.
         return UsageRecord(source: .claudeAdmin, key: "\(day)|\(model)", timestamp: Days.date(day, in: Days.utc) ?? .distantPast, day: day, model: model,
                            tokens: .init(input: result.uncached_input_tokens ?? 0, cacheWrite5m: result.cache_creation?.ephemeral_5m_input_tokens ?? 0,
@@ -69,6 +69,6 @@ private extension AnthropicAdminAdapter.Dated where R == AnthropicAdminAdapter.C
     /// Amounts arrive as decimal strings in cents.
     var billed: BilledCost? {
         guard let cents = Decimal(string: result.amount, locale: Locale(identifier: "en_US_POSIX")) else { return nil }
-        return BilledCost(source: .claudeAdmin, day: day, item: result.description ?? "Outros", amount: NSDecimalNumber(decimal: cents / 100).doubleValue, currency: result.currency.uppercased())
+        return BilledCost(source: .claudeAdmin, day: day, item: result.description ?? "Other", amount: NSDecimalNumber(decimal: cents / 100).doubleValue, currency: result.currency.uppercased())
     }
 }

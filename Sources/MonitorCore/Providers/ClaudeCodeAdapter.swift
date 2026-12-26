@@ -17,8 +17,8 @@ public struct ClaudeCodeAdapter: UsageAdapter {
         let files = FileSweep.files(under: roots) { $0.pathExtension == "jsonl" }
         let changes = FileSweep.changes(files, known: try store.cursors())
         let failures = try await FileSweep.run(changes, store: store, parse: Self.parse)
-        if failures > 0, failures == changes.count { throw AdapterError("Sem permissão para ler os registos do Claude Code.") }
-        if files.isEmpty, try store.recordCount(source) == 0 { return .noData("Sem sessões do Claude Code") }
+        if failures > 0, failures == changes.count { throw AdapterError("No permission to read the Claude Code transcripts.") }
+        if files.isEmpty, try store.recordCount(source) == 0 { return .noData("No Claude Code sessions") }
         return .connected
     }
 

@@ -30,8 +30,8 @@ public struct PopoverView: View {
 
     @ViewBuilder private func content(now: Date) -> some View {
         if let error = model.fatalError {
-            Notice(symbol: "externaldrive.badge.exclamationmark", title: "Não consegui abrir os dados", message: error,
-                   action: ("Tentar de novo", model.refresh))
+            Notice(symbol: "externaldrive.badge.exclamationmark", title: "Your data could not be opened", message: error,
+                   action: ("Try Again", model.refresh))
         } else if !model.hasLoaded {
             FirstLoad()
         } else {
@@ -84,13 +84,13 @@ private struct ClaudeCard: View {
                     }
                 } else {
                     HStack(spacing: 0) {
-                        ring(session, title: "Sessão", size: size).frame(maxWidth: .infinity)
-                        ring(week, title: "Semana", size: size).frame(maxWidth: .infinity)
+                        ring(session, title: "Session", size: size).frame(maxWidth: .infinity)
+                        ring(week, title: "Week", size: size).frame(maxWidth: .infinity)
                         if let third { ring(third, title: third.title, size: size).frame(maxWidth: .infinity) }
                     }
                     ForEach(third == nil ? others : []) { l in LimitRow(limit: l, tint: Theme.violet, severity: severity(l), now: now) }
                     if case .failed(let why) = plan.state {
-                        Label("\(why) Valores de \(Format.ago(limits.map(\.capturedAt).max() ?? now, from: now)).", systemImage: "exclamationmark.triangle.fill")
+                        Label("\(why) Values from \(Format.ago(limits.map(\.capturedAt).max() ?? now, from: now)).", systemImage: "exclamationmark.triangle.fill")
                             .font(.caption11).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -98,11 +98,11 @@ private struct ClaudeCard: View {
                 let today = snapshot.totals([.claudeCode], days: Days.last(1, endingAt: snapshot.generatedAt))
                 let context = snapshot.contexts.first { $0.source == .claudeCode }
                 HStack(alignment: .top) {
-                    Figure(label: "Tokens hoje", value: today.records > 0 ? Format.tokens(today.tokens.total) : nil)
-                        .help("Inclui leituras e escritas de cache.")
-                    Figure(label: "Respostas hoje", value: today.records > 0 ? Format.full(today.requests) : nil)
-                    Figure(label: "Contexto em uso", value: context.map { Format.tokens($0.tokens) })
-                        .help("Tokens de entrada da última resposta do Claude Code. O tamanho da janela não vem nos registos, por isso não há percentagem.")
+                    Figure(label: "Tokens today", value: today.records > 0 ? Format.tokens(today.tokens.total) : nil)
+                        .help("Includes cache reads and writes.")
+                    Figure(label: "Responses today", value: today.records > 0 ? Format.full(today.requests) : nil)
+                    Figure(label: "Context in use", value: context.map { Format.tokens($0.tokens) })
+                        .help("Input tokens of the latest Claude Code response. The transcripts do not include the window size, so there is no percentage.")
                 }
             }
         }
@@ -112,9 +112,9 @@ private struct ClaudeCard: View {
 
     private func ring(_ l: LimitReading?, title: String, size: CGFloat) -> some View {
         RingGauge(percent: l?.percent, title: title,
-                  caption: l?.resetsAt.map { (size < 80 ? "em " : "repõe em ") + "\(Format.remaining(until: $0, from: now))" } ?? (l == nil ? "não reportado" : "sem hora"),
+                  caption: l?.resetsAt.map { (size < 80 ? "in " : "resets in ") + "\(Format.remaining(until: $0, from: now))" } ?? (l == nil ? "not reported" : "no reset time"),
                   tint: Theme.violet, severity: l.map(severity) ?? .normal, size: size)
-        .help(l?.resetsAt.map { "Repõe \(Format.dateTime($0))" } ?? "")
+        .help(l?.resetsAt.map { "Resets \(Format.dateTime($0))" } ?? "")
     }
 }
 
@@ -137,16 +137,16 @@ private struct PlanPrompt: View {
                 Text(message).font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            Button(state == .notConfigured ? "Ativar" : "Repetir", action: enable)
+            Button(state == .notConfigured ? "Turn On" : "Try Again", action: enable)
                 .buttonStyle(PillButtonStyle(prominent: state == .notConfigured)).disabled(isBusy)
         }
     }
-    private var title: String { state == .notConfigured ? "Limites de sessão e semana" : "Limites indisponíveis" }
+    private var title: String { state == .notConfigured ? "Session and weekly limits" : "Limits unavailable" }
     private var message: String {
         switch state {
-        case .notConfigured: "A app pergunta ao Claude Code instalado. Não gasta tokens."
+        case .notConfigured: "Asks the installed Claude Code. Uses no tokens."
         case .noData(let m), .failed(let m): m
-        case .connected: "O período anterior terminou. Atualiza para ver o novo."
+        case .connected: "The last period ended. Refresh to see the new one."
         }
     }
 }
@@ -161,7 +161,7 @@ private struct HistoryCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Claude Code neste Mac").font(.caption11).foregroundStyle(Theme.secondary)
+                        Text("Claude Code on this Mac").font(.caption11).foregroundStyle(Theme.secondary)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(Format.tokens(total)).font(.figure).contentTransition(.numericText(value: Double(total)))
                             Text("tokens").font(.caption11).foregroundStyle(Theme.secondary)
@@ -171,7 +171,7 @@ private struct HistoryCard: View {
                     PeriodPicker(selection: $period)
                 }
                 if total == 0 {
-                    Text(snapshot.status(.claudeCode).state == .connected ? "Sem atividade neste período." : snapshot.status(.claudeCode).state.label)
+                    Text(snapshot.status(.claudeCode).state == .connected ? "No activity in this period." : snapshot.status(.claudeCode).state.label)
                         .font(.caption11).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity, minHeight: 80)
                 } else {
                     UsageChart(bars: bars, tint: Theme.violet, height: 80)
@@ -192,13 +192,13 @@ private struct CostStrip: View {
         let billed = snapshot.billedTotals(from: start)
         Card {
             HStack(alignment: .top, spacing: Theme.Space.m) {
-                Figure(label: "Estimado este mês", value: t.records > 0 ? t.estimate.map { Format.money($0) } : nil,
-                       note: t.unpricedRecords > 0 ? "\(Format.full(t.unpricedRecords)) respostas sem preço" : "Claude Code a preço de API")
-                    .help("Tokens multiplicados pelo preço de tabela da API. Numa subscrição, não é o que pagas.")
+                Figure(label: "Estimated this month", value: t.records > 0 ? t.estimate.map { Format.money($0) } : nil,
+                       note: t.unpricedRecords > 0 ? "\(Format.full(t.unpricedRecords)) responses without a price" : "Claude Code at API prices")
+                    .help("Tokens multiplied by the API list price. On a subscription, this is not what you pay.")
                 Rectangle().fill(Theme.hairline).frame(width: 1, height: 46)
-                Figure(label: "Faturado este mês", value: billed.isEmpty ? nil : Format.money(billed),
-                       note: billed.isEmpty ? "requer chave de admin." : "API da Anthropic")
-                    .help("Custo comunicado pela API de administração da Anthropic. Não inclui subscrições.")
+                Figure(label: "Billed this month", value: billed.isEmpty ? nil : Format.money(billed),
+                       note: billed.isEmpty ? "needs an admin key" : "Anthropic API")
+                    .help("Cost reported by the Anthropic Admin API. Does not include subscriptions.")
             }
         }
     }
@@ -217,22 +217,22 @@ private struct PopoverFooter: View {
                 if model.isRefreshing { ProgressView().controlSize(.small).scaleEffect(0.8) } else { Image(systemName: "arrow.clockwise") }
             }
             .buttonStyle(IconButtonStyle()).disabled(model.isRefreshing)
-            .keyboardShortcut("r").help("Atualizar agora (⌘R)").accessibilityLabel("Atualizar agora")
-            Text(model.isRefreshing ? "A atualizar…" : lastUpdate).font(.caption11).foregroundStyle(Theme.secondary).monospacedDigit().padding(.leading, 2)
+            .keyboardShortcut("r").help("Refresh now (⌘R)").accessibilityLabel("Refresh now")
+            Text(model.isRefreshing ? "Refreshing…" : lastUpdate).font(.caption11).foregroundStyle(Theme.secondary).monospacedDigit().padding(.leading, 2)
             Spacer()
-            Button(action: openAnalytics) { Label("Análise", systemImage: "chart.bar.xaxis") }
-                .buttonStyle(PillButtonStyle()).help("Abrir a análise completa")
+            Button(action: openAnalytics) { Label("Analytics", systemImage: "chart.bar.xaxis") }
+                .buttonStyle(PillButtonStyle()).help("Open full analytics")
             Button(action: openSettings) { Image(systemName: "gearshape") }
-                .buttonStyle(IconButtonStyle()).keyboardShortcut(",").help("Definições (⌘,)").accessibilityLabel("Definições")
+                .buttonStyle(IconButtonStyle()).keyboardShortcut(",").help("Settings (⌘,)").accessibilityLabel("Settings")
             Button { NSApplication.shared.terminate(nil) } label: { Image(systemName: "power") }
-                .buttonStyle(IconButtonStyle()).keyboardShortcut("q").help("Sair (⌘Q)").accessibilityLabel("Sair do ClaudeMonitor")
+                .buttonStyle(IconButtonStyle()).keyboardShortcut("q").help("Quit (⌘Q)").accessibilityLabel("Quit ClaudeMonitor")
         }
         .padding(.horizontal, 8).frame(height: 44)
     }
 
     private var lastUpdate: String {
-        guard let d = model.snapshot.statuses.values.compactMap(\.lastSuccess).max() else { return "Ainda sem dados" }
-        return "Atualizado \(Format.ago(d, from: now))"
+        guard let d = model.snapshot.statuses.values.compactMap(\.lastSuccess).max() else { return "No data yet" }
+        return "Updated \(Format.ago(d, from: now))"
     }
 }
 
@@ -257,8 +257,8 @@ private struct FirstLoad: View {
     var body: some View {
         VStack(spacing: 10) {
             ProgressView().controlSize(.regular)
-            Text("A ler o histórico deste Mac").font(.cardTitle)
-            Text("Só acontece na primeira vez. Depois a app lê apenas o que mudou.").font(.body12).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
+            Text("Reading the history on this Mac").font(.cardTitle)
+            Text("This only happens once. After that, the app reads only what changed.").font(.body12).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 60).padding(.horizontal, 24)
     }

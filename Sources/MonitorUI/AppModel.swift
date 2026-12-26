@@ -88,7 +88,7 @@ public final class AppModel {
                 fatalError = nil
                 await notifier.process(snapshot, settings: settings)
             } catch {
-                fatalError = "A base de dados local não abriu. Confirma que há espaço em disco e que a pasta da app permite escrita."
+                fatalError = "The local database did not open. Check that the disk has free space and the app's folder is writable."
             }
         } while refreshAgain
         isRefreshing = false
@@ -108,7 +108,7 @@ public final class AppModel {
     /// Stores a credential and reads its source at once. Returns an error message, or nil.
     func saveSecret(_ value: String, for secret: Secret) -> String? {
         let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty else { return "Escreve a chave primeiro." }
+        guard !value.isEmpty else { return "Enter the key first." }
         do {
             try keychain.save(value, for: secret)
             storedSecrets.insert(secret)
@@ -144,13 +144,13 @@ public final class AppModel {
 
     func eraseHistory() async -> String? {
         do { try await openService().eraseHistory(); snapshot = DashboardSnapshot(); hasLoaded = false; refresh(); return nil }
-        catch { return "Não consegui apagar o histórico." }
+        catch { return "The history could not be deleted." }
     }
 
     var opensAtLogin: Bool { SMAppService.mainApp.status == .enabled }
     func setOpensAtLogin(_ on: Bool) -> String? {
         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }; return nil }
-        catch { return "O macOS recusou. Move a app para a pasta Aplicações e tenta de novo." }
+        catch { return "macOS refused. Move the app to the Applications folder and try again." }
     }
 }
 

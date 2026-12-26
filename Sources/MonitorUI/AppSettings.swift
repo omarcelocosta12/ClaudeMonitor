@@ -6,7 +6,7 @@ import Observation
 public enum AppearanceChoice: String, CaseIterable, Identifiable {
     case dark, light, system
     public var id: String { rawValue }
-    var title: String { switch self { case .dark: "Escuro"; case .light: "Claro"; case .system: "Igual ao macOS" } }
+    var title: String { switch self { case .dark: "Dark"; case .light: "Light"; case .system: "Match macOS" } }
     var nsAppearance: NSAppearance? {
         switch self { case .dark: NSAppearance(named: .darkAqua); case .light: NSAppearance(named: .aqua); case .system: nil }
     }
@@ -16,7 +16,7 @@ public enum AppearanceChoice: String, CaseIterable, Identifiable {
 public enum MenuBarValue: String, CaseIterable, Identifiable {
     case remaining, used, hidden
     public var id: String { rawValue }
-    var title: String { switch self { case .remaining: "O que ainda está disponível"; case .used: "O que já foi usado"; case .hidden: "Só o ícone" } }
+    var title: String { switch self { case .remaining: "What is left"; case .used: "What is used"; case .hidden: "Icon only" } }
 }
 
 /// Preferences. No secrets here: those live in the Keychain.

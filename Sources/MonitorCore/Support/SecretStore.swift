@@ -26,7 +26,7 @@ public struct KeychainStore: SecretReading {
         switch SecItemCopyMatching(q as CFDictionary, &out) {
         case errSecSuccess: return (out as? Data).flatMap { String(data: $0, encoding: .utf8) }
         case errSecItemNotFound: return nil
-        default: throw AdapterError("O Porta-chaves recusou o acesso à credencial.")
+        default: throw AdapterError("Keychain denied access to the key.")
         }
     }
 
@@ -40,12 +40,12 @@ public struct KeychainStore: SecretReading {
             q[kSecAttrSynchronizable] = false
             status = SecItemAdd(q as CFDictionary, nil)
         }
-        guard status == errSecSuccess else { throw AdapterError("Não consegui guardar a credencial no Porta-chaves.") }
+        guard status == errSecSuccess else { throw AdapterError("The key could not be saved to Keychain.") }
     }
 
     public func delete(_ secret: Secret) throws {
         let status = SecItemDelete(query(secret) as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw AdapterError("Não consegui apagar a credencial do Porta-chaves.") }
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw AdapterError("The key could not be removed from Keychain.") }
     }
 
     /// Whether a credential exists, without reading it (and so without a Keychain prompt).

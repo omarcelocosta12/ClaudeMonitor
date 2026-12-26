@@ -1,38 +1,38 @@
-# Distribuição e notarização
+# Distribution and notarization
 
-A app distribui-se fora da Mac App Store: precisa de ler pastas de outras apps e de executar o `claude`, o que a sandbox da loja não permite.
+The app is distributed outside the Mac App Store: it needs to read other apps' folders and run `claude`, which the store's sandbox does not allow.
 
-## Antes da primeira versão pública
+## Before the first ready-to-open release
 
-1. Conta Apple Developer (99 USD por ano).
-2. Certificado "Developer ID Application" instalado no Porta-chaves.
-3. Credenciais de notarização guardadas no Porta-chaves. O comando pede a palavra-passe específica de app:
-
-```bash
-xcrun notarytool store-credentials claudemonitor --apple-id "O_TEU_APPLE_ID" --team-id "O_TEU_TEAM_ID"
-```
-
-4. Decidir o nome. "Claude" é marca da Anthropic: confirma com um jurista antes de vender uma app chamada ClaudeMonitor.
-
-## Cada versão
+1. An Apple Developer account (99 USD per year).
+2. A "Developer ID Application" certificate installed in the Keychain.
+3. Notarization credentials saved in the Keychain. The command asks for the app-specific password:
 
 ```bash
-SIGN_IDENTITY="Developer ID Application: NOME (TEAMID)" VERSION=1.0.0 scripts/release.sh
+xcrun notarytool store-credentials claudemonitor --apple-id "YOUR_APPLE_ID" --team-id "YOUR_TEAM_ID"
 ```
 
-O script corre os testes, compila, assina com hardened runtime, notariza, agrafa o comprovativo e cria `dist/ClaudeMonitor-1.0.0.zip`.
-Não publica nada.
+4. A decision on the name. "Claude" is a trademark of Anthropic: get legal advice before selling an app called ClaudeMonitor.
 
-## Tornar o repositório público
+## Each release
 
-1. Confirma que não há segredos nem dados pessoais: `gitleaks git . --redact`.
-2. Torna-o público. A partir daqui, qualquer pessoa pode ver e copiar o código:
+```bash
+SIGN_IDENTITY="Developer ID Application: NAME (TEAMID)" VERSION=1.0.0 scripts/release.sh
+```
+
+The script runs the tests, builds, signs with the hardened runtime, notarizes, staples the ticket and creates `dist/ClaudeMonitor-1.0.0.zip`.
+It does not publish anything.
+
+## Making the repository public
+
+1. Check that there are no secrets or personal data: `gitleaks git . --log-opts=main --redact`.
+2. Make it public. From here on, anyone can see and copy the code:
 
 ```bash
 gh repo edit omarcelocosta12/ClaudeMonitor --visibility public --accept-visibility-change-consequences
 ```
 
-3. Ativa a comunicação privada de falhas, que o `SECURITY.md` usa e que só existe em repositórios públicos:
+3. Turn on private vulnerability reporting, which `SECURITY.md` relies on and only public repositories have:
 
 ```bash
 gh api -X PUT repos/omarcelocosta12/ClaudeMonitor/private-vulnerability-reporting

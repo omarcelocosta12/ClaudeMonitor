@@ -1,60 +1,61 @@
 # ClaudeMonitor
 
-App nativa para a barra de menus do macOS que mostra o uso do Claude e do Claude Code: o que resta da sessão e da semana, tokens,
-histórico e custo estimado. Os dados ficam no teu Mac.
+A native macOS menu bar app for Claude and Claude Code usage: what is left of your session and week, tokens, history and estimated cost.
+Your data stays on your Mac.
 
-*Native macOS menu bar app for Claude and Claude Code usage: session and weekly limits, tokens, history and estimated cost.
-Local-first, no telemetry. The interface is in European Portuguese.*
+<img src="docs/popover.png" width="372" alt="Popover with session and weekly limits, a token chart and costs. Demo data.">
 
-<img src="docs/popover.png" width="372" alt="Popover com os limites de sessão e semana, gráfico de tokens e custos. Dados de demonstração.">
+*Image with demo data.*
 
-*Imagem com dados de demonstração.*
+> Independent project, not affiliated with Anthropic. "Claude" is a trademark of Anthropic.
 
-> Projeto independente, sem ligação à Anthropic. "Claude" é uma marca da Anthropic.
+## Install
 
-Requer macOS 15 ou posterior.
-
-## Instalar a partir do código
-
-Precisa das Command Line Tools da Apple (`xcode-select --install`). Não precisa do Xcode.
+Requires macOS 15 or later and the Xcode Command Line Tools (`xcode-select --install`). Xcode is not needed.
 
 ```bash
-scripts/build-app.sh
+git clone https://github.com/omarcelocosta12/ClaudeMonitor.git
 ```
 
-A app fica em `dist/ClaudeMonitor.app`. Move-a para Aplicações e abre-a. Aparece só na barra de menus.
+```bash
+cd ClaudeMonitor && scripts/build-app.sh
+```
 
-Para ver os limites de sessão e semana precisas do [Claude Code](https://code.claude.com/docs) com sessão iniciada na tua subscrição:
+The app is created at `dist/ClaudeMonitor.app`. Move it to Applications and open it. It only appears in the menu bar.
+
+To see session and weekly limits, you need [Claude Code](https://code.claude.com/docs) signed in with your subscription:
 
 ```bash
 claude auth login
 ```
 
-Depois carrega em **Ativar** no popover. O resto funciona sem isto.
+Then click **Turn On** in the popover. Everything else works without this.
 
-## De onde vêm os números
+## Where the numbers come from
 
-| Dado | Fonte | O que é preciso |
+| Data | Source | What it needs |
 |---|---|---|
-| Tokens do Claude Code | `~/.claude/projects` | Nada |
-| Sessão e semana do Claude | `claude -p /usage` do Claude Code instalado | Ativar na app e ter sessão iniciada no Claude Code |
-| Uso e custo faturado da Anthropic | Usage and Cost API | Chave de administração |
+| Claude Code tokens | `~/.claude/projects` | Nothing |
+| Claude session and week | `claude -p /usage` from the installed Claude Code | Turning it on in the app and being signed in to Claude Code |
+| Anthropic usage and billed cost | Usage and Cost API | An admin key |
 
-A percentagem de contexto não aparece, porque os registos não dizem o tamanho da janela.
+The menu bar shows what is left of the tightest limit, session or week. Limits for a single model appear only in the popover and analytics.
 
-**Estimado e faturado são coisas diferentes.** O estimado multiplica os tokens do Claude Code pelo preço de tabela da API. Numa
-subscrição não é o que se paga. O faturado é o valor que a API do fornecedor comunica. A app nunca os soma.
+There is no context percentage, because the transcripts do not include the window size.
 
-## Privacidade
+**Estimated and billed are different things.** The estimate multiplies Claude Code tokens by the API list price. On a subscription, it is
+not what you pay. The billed cost is the amount the Anthropic API reports. The app never adds them together.
 
-- A base de dados guarda contagens, modelos, custos e limites. Nunca guarda texto das conversas.
-- A app não lê nem guarda as credenciais do Claude. Os limites são pedidos pelo próprio Claude Code, com a sessão que lá tens.
-- A chave de administração é opcional e fica no Porta-chaves do macOS. Só com ela a app contacta `api.anthropic.com`.
-- A app não corre em sandbox: precisa de ler `~/.claude` e de executar o `claude`.
-- Não há telemetria.
-- Os dados estão em `~/Library/Application Support/ClaudeMonitor`. Apagam-se em Definições > Dados.
+## Privacy
 
-## Desenvolvimento
+- The database holds counts, models, costs and limits. It never holds the text of your conversations.
+- The app does not read or store your Claude credentials. Claude Code itself requests the limits, with the account you are signed in to there.
+- The admin key is optional and stays in the macOS Keychain. The app contacts `api.anthropic.com` only if you add one.
+- The app is not sandboxed: it needs to read `~/.claude` and run `claude`.
+- There is no telemetry.
+- Data is stored in `~/Library/Application Support/ClaudeMonitor`. You can delete it in Settings > Data.
+
+## Development
 
 ```bash
 swift test
@@ -64,28 +65,28 @@ swift test
 swift run UIPreview previews
 ```
 
-O segundo comando gera capturas de todos os ecrãs e estados com dados fictícios. `swift run UIPreview --live` importa o histórico real
-para uma base temporária e imprime os totais.
+The second command renders every screen and state with fixture data. `swift run UIPreview --live` imports your real history into a temporary
+database and prints the totals.
 
-- `Sources/MonitorCore`: modelos, armazenamento e um adaptador por fonte (`UsageAdapter`).
-- `Sources/MonitorUI`: tema, componentes, popover, análise e definições.
-- `Sources/ClaudeMonitor`: a app.
+- `Sources/MonitorCore`: models, storage and one adapter per source (`UsageAdapter`).
+- `Sources/MonitorUI`: theme, components, popover, analytics and settings.
+- `Sources/ClaudeMonitor`: the app.
 
-### Manutenção
+### Maintenance
 
-- **Preços:** tabela em `ClaudePricing.swift`, com fonte e data. Ao mudar um preço, muda também `version`: as estimativas guardadas são recalculadas.
-- **Formatos locais:** os registos do Claude Code não são uma API estável. Se mudarem, o adaptador precisa de revisão.
-- **`usage_report`:** a Anthropic marca-o como experimental.
+- **Prices:** the table is in `ClaudePricing.swift`, with source and date. When you change a price, change `version` too: stored estimates are then recalculated.
+- **Local formats:** Claude Code transcripts are not a stable API. If they change, the adapter needs a review.
+- **`usage_report`:** Anthropic marks it as experimental.
 
-## Publicar
+## Releasing
 
-Ver [docs/distribution.md](docs/distribution.md).
+See [docs/distribution.md](docs/distribution.md).
 
-## Segurança
+## Security
 
-Para comunicar uma falha, vê [SECURITY.md](SECURITY.md).
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
-## Licença
+## License
 
-MIT, ver [LICENSE](LICENSE). A GRDB.swift também é MIT. Os ícones são SF Symbols, permitidos em apps para plataformas Apple. O ícone da app
-foi desenhado para este projeto.
+MIT, see [LICENSE](LICENSE). GRDB.swift is also MIT. The icons are SF Symbols, which Apple allows in apps for its platforms. The app icon was
+designed for this project.

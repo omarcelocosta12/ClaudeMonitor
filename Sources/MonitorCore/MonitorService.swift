@@ -27,7 +27,7 @@ public actor MonitorService {
                 group.addTask {
                     do { return (a.source, try await a.collect(into: store, configuration: configuration, now: now)) }
                     catch let e as AdapterError { return (a.source, .failed(e.message)) }
-                    catch { return (a.source, .failed("Falha inesperada ao ler esta fonte.")) }
+                    catch { return (a.source, .failed("Something went wrong while reading this source.")) }
                 }
             }
             for await (source, state) in group {

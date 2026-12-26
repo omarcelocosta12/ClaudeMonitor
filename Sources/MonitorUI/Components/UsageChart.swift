@@ -5,7 +5,7 @@ import SwiftUI
 enum UsageMetric: String, CaseIterable, Identifiable {
     case tokens, cost
     var id: String { rawValue }
-    var title: String { self == .tokens ? "Tokens" : "Custo estimado" }
+    var title: String { self == .tokens ? "Tokens" : "Estimated cost" }
 }
 
 struct UsageBar: Identifiable, Equatable {
@@ -33,7 +33,7 @@ struct UsageBar: Identifiable, Equatable {
             let rows = byDay[d] ?? [], date = Days.date(d) ?? .now
             let tick = period == .week
                 ? String(date.formatted(.dateTime.weekday(.abbreviated).locale(Format.locale)).prefix(3))
-                : date.formatted(.dateTime.day().month(.defaultDigits).locale(Format.locale))
+                : date.formatted(.dateTime.day().month(.abbreviated).locale(Format.locale))
             return UsageBar(id: d, title: Format.day(d), tick: tick, tokens: rows.reduce(0) { $0 + $1.tokens.total },
                             cost: rows.reduce(0) { $0 + $1.estimatedCost })
         }
@@ -59,7 +59,7 @@ struct UsageChart: View {
     var body: some View {
         let peak = bars.map(value).max() ?? 0
         Chart(bars) { b in
-            BarMark(x: .value("Período", b.id), y: .value(metric.title, value(b)), width: bars.count <= 7 ? .fixed(20) : .ratio(0.68))
+            BarMark(x: .value("Period", b.id), y: .value(metric.title, value(b)), width: bars.count <= 7 ? .fixed(20) : .ratio(0.68))
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: bars.count > 40 ? 2 : 4, topTrailingRadius: bars.count > 40 ? 2 : 4))
                 .foregroundStyle(tint.opacity(hovered == nil || hovered == b.id ? 1 : 0.42))
                 .accessibilityLabel(b.title)
@@ -95,7 +95,7 @@ struct UsageChart: View {
                         } else { hovered = nil }
                     }
                 if let b = bars.first(where: { $0.id == hovered }), let x = proxy.position(forX: b.id) {
-                    ChartTooltip(title: b.title, rows: [("Tokens", Format.full(b.tokens)), ("Custo estimado", Format.money(b.cost))])
+                    ChartTooltip(title: b.title, rows: [("Tokens", Format.full(b.tokens)), ("Estimated cost", Format.money(b.cost))])
                         .fixedSize()
                         .modifier(TooltipPlacement(x: plot.minX + x, width: g.size.width))
                         .allowsHitTesting(false)

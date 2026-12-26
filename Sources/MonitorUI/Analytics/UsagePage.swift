@@ -19,34 +19,34 @@ struct UsagePage: View {
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Uso").font(.cardTitle)
+                            Text("Usage").font(.cardTitle)
                             Text("\(source.title) · \(period.long.lowercased())").font(.caption11).foregroundStyle(Theme.secondary)
                         }
                         Spacer()
                         if withData.count > 1 {
-                            Picker("Fonte", selection: Binding(get: { source }, set: { chosen = $0 })) {
-                                ForEach(withData, id: \.self) { Text($0.scope == .device ? "Este Mac" : "API").tag($0) }
+                            Picker("Source", selection: Binding(get: { source }, set: { chosen = $0 })) {
+                                ForEach(withData, id: \.self) { Text($0.scope == .device ? "This Mac" : "API").tag($0) }
                             }
                             .pickerStyle(.segmented).fixedSize().labelsHidden()
                         }
                         // Only Claude Code has a price table, so only it can switch to cost.
                         if source == .claudeCode {
-                            Picker("Medida", selection: $metric) { ForEach(UsageMetric.allCases) { Text($0.title).tag($0) } }
+                            Picker("Measure", selection: $metric) { ForEach(UsageMetric.allCases) { Text($0.title).tag($0) } }
                                 .pickerStyle(.segmented).fixedSize().labelsHidden()
                         }
                     }
                     let bars = UsageBar.make(snapshot, period: period, sources: [source])
                     if period == .day, source.scope == .api {
-                        empty("Esta API só dá totais por dia. Escolhe um período maior.")
+                        empty("This API only reports daily totals. Choose a longer period.")
                     } else if bars.allSatisfy({ $0.tokens == 0 }) {
-                        empty(snapshot.hasData(source) ? "Sem atividade neste período." : snapshot.status(source).state == .connected ? "Ligado, sem uso registado." : snapshot.status(source).state.label)
+                        empty(snapshot.hasData(source) ? "No activity in this period." : snapshot.status(source).state == .connected ? "Connected, no usage recorded." : snapshot.status(source).state.label)
                     } else {
                         UsageChart(bars: bars, metric: source == .claudeCode ? metric : .tokens, tint: Theme.violet, height: 210)
                         Composition(tokens: snapshot.totals([source], days: Days.last(period.days, endingAt: snapshot.generatedAt)).tokens, tint: Theme.violet)
                     }
                 }
             }
-            if snapshot.hasData(source) { ModelTable(snapshot: snapshot, source: source, period: period, title: "Modelos") }
+            if snapshot.hasData(source) { ModelTable(snapshot: snapshot, source: source, period: period, title: "Models") }
             BilledCard(snapshot: snapshot, period: period)
         }
     }
@@ -83,14 +83,14 @@ private struct LimitsCard: View {
         let history = snapshot.limitHistory.filter { $0.window == .session || $0.window == .weekly }
         Card(padding: Theme.Space.l) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Text("Limites").font(.cardTitle)
+                Text("Limits").font(.cardTitle)
                 HStack(alignment: .center, spacing: Theme.Space.xl) {
                     ForEach(limits.prefix(3)) { l in
-                        RingGauge(percent: l.percent, title: l.title, caption: l.resetsAt.map { "em " + Format.remaining(until: $0, from: snapshot.generatedAt) } ?? "sem hora",
+                        RingGauge(percent: l.percent, title: l.title, caption: l.resetsAt.map { "in " + Format.remaining(until: $0, from: snapshot.generatedAt) } ?? "no reset time",
                                   tint: tint, severity: .init(percent: l.percent, warn: settings.warnPercent, critical: settings.criticalPercent), size: 96)
                     }
                     if history.count > 2 { LimitHistoryChart(history: history, tint: tint, warn: settings.warnPercent, now: snapshot.generatedAt).padding(.leading, 8) }
-                    else { Text("O histórico dos limites começa a formar-se com as próximas leituras.").font(.caption11).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity) }
+                    else { Text("Limit history will build up with the next readings.").font(.caption11).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity) }
                 }
                 ForEach(limits.dropFirst(3)) { l in
                     LimitRow(limit: l, tint: tint, severity: .init(percent: l.percent, warn: settings.warnPercent, critical: settings.criticalPercent), now: snapshot.generatedAt)
@@ -117,28 +117,28 @@ private struct LimitHistoryChart: View {
             return Point(id: i, at: l.capturedAt, percent: min(100, l.percent), name: name, run: "\(name)\(run)")
         }
     }
-    private func color(_ name: String) -> Color { name == "Sessão" ? tint : Theme.secondary }
+    private func color(_ name: String) -> Color { name == "Session" ? tint : Theme.secondary }
 
     var body: some View {
         let points = points
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 14) {
-                Text("Últimos 7 dias").foregroundStyle(Theme.secondary)
+                Text("Last 7 days").foregroundStyle(Theme.secondary)
                 Spacer()
-                ForEach(["Sessão", "Semana"], id: \.self) { n in
+                ForEach(["Session", "Week"], id: \.self) { n in
                     HStack(spacing: 5) { Capsule().fill(color(n)).frame(width: 12, height: 3); Text(n).foregroundStyle(Theme.secondary) }
                 }
             }
             .font(.caption11)
             Chart {
-                RuleMark(y: .value("Aviso", warn)).lineStyle(.init(lineWidth: 1.5, dash: [6, 4])).foregroundStyle(Theme.tertiary)
-                    .annotation(position: .top, alignment: .leading, spacing: 1) { Text("Aviso \(Format.percent(warn))").font(.system(size: 9.5)).foregroundStyle(Theme.tertiary) }
+                RuleMark(y: .value("Alert", warn)).lineStyle(.init(lineWidth: 1.5, dash: [6, 4])).foregroundStyle(Theme.tertiary)
+                    .annotation(position: .top, alignment: .leading, spacing: 1) { Text("Alert at \(Format.percent(warn))").font(.system(size: 9.5)).foregroundStyle(Theme.tertiary) }
                 ForEach(points) { p in
-                    LineMark(x: .value("Hora", p.at), y: .value("Usado", p.percent), series: .value("Série", p.run))
+                    LineMark(x: .value("Time", p.at), y: .value("Used", p.percent), series: .value("Series", p.run))
                         .foregroundStyle(color(p.name)).lineStyle(.init(lineWidth: 2, lineCap: .round, lineJoin: .round)).interpolationMethod(.stepEnd)
                         .accessibilityLabel(p.name).accessibilityValue(Format.percent(p.percent))
                 }
-                if let hovered { RuleMark(x: .value("Hora", hovered)).lineStyle(.init(lineWidth: 1)).foregroundStyle(Theme.hairline) }
+                if let hovered { RuleMark(x: .value("Time", hovered)).lineStyle(.init(lineWidth: 1)).foregroundStyle(Theme.hairline) }
             }
             .chartYScale(domain: 0...100)
             .chartXScale(domain: now.addingTimeInterval(-7 * 86400)...now)
@@ -158,7 +158,7 @@ private struct LimitHistoryChart: View {
                         } else { hovered = nil }
                     }
                     if let hovered, let x = proxy.position(forX: hovered) {
-                        ChartTooltip(title: Format.dateTime(hovered), rows: ["Sessão", "Semana"].compactMap { n in points.last { $0.name == n && $0.at <= hovered }.map { (n, Format.percent($0.percent)) } })
+                        ChartTooltip(title: Format.dateTime(hovered), rows: ["Session", "Week"].compactMap { n in points.last { $0.name == n && $0.at <= hovered }.map { (n, Format.percent($0.percent)) } })
                             .fixedSize().offset(x: min(max(0, plot.minX + x - 60), max(0, g.size.width - 130))).allowsHitTesting(false)
                     }
                 }
@@ -176,8 +176,8 @@ private struct Composition: View {
 
     private struct Part: Identifiable { var id: String; var count: Int; var opacity: Double }
     private var parts: [Part] {
-        [Part(id: "Leitura de cache", count: tokens.cacheRead, opacity: 0.38), Part(id: "Escrita de cache", count: tokens.cacheWrite, opacity: 0.62),
-         Part(id: "Entrada", count: tokens.input, opacity: 0.8), Part(id: "Saída", count: tokens.output, opacity: 1)]
+        [Part(id: "Cache read", count: tokens.cacheRead, opacity: 0.38), Part(id: "Cache write", count: tokens.cacheWrite, opacity: 0.62),
+         Part(id: "Input", count: tokens.input, opacity: 0.8), Part(id: "Output", count: tokens.output, opacity: 1)]
     }
 
     var body: some View {
@@ -240,14 +240,14 @@ struct ModelTable: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(title).font(.cardTitle)
                     Spacer()
-                    Text(period == .day ? "Hoje" : period.long).font(.caption11).foregroundStyle(Theme.secondary)
+                    Text(period == .day ? "Today" : period.long).font(.caption11).foregroundStyle(Theme.secondary)
                 }
-                if rows.isEmpty { Text("Sem atividade neste período.").font(.body12).foregroundStyle(Theme.tertiary) } else {
+                if rows.isEmpty { Text("No activity in this period.").font(.body12).foregroundStyle(Theme.tertiary) } else {
                     Grid(alignment: .trailing, horizontalSpacing: 20, verticalSpacing: 9) {
                         GridRow {
-                            Text("Modelo").gridColumnAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                            Text("Respostas"); Text("Entrada"); Text("Escrita de cache"); Text("Leitura de cache"); Text("Saída")
-                            if priced { Text("Estimado") }
+                            Text("Model").gridColumnAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                            Text("Responses"); Text("Input"); Text("Cache write"); Text("Cache read"); Text("Output")
+                            if priced { Text("Estimated") }
                         }
                         .font(.caption11).foregroundStyle(Theme.secondary)
                         Hairline().gridCellColumns(priced ? 7 : 6)
@@ -255,9 +255,9 @@ struct ModelTable: View {
                             GridRow {
                                 Text(Format.model(r.model)).fontWeight(.medium).help(r.model).frame(maxWidth: .infinity, alignment: .leading)
                                 // The Anthropic API reports tokens without a request count.
-                                Text(r.requests == 0 ? "n/d" : Format.full(r.requests))
+                                Text(r.requests == 0 ? "n/a" : Format.full(r.requests))
                                 Text(Format.tokens(r.tokens.input)); Text(Format.tokens(r.tokens.cacheWrite)); Text(Format.tokens(r.tokens.cacheRead)); Text(Format.tokens(r.tokens.output))
-                                if priced { Text(r.cost.map { Format.money($0) } ?? "sem preço").fontWeight(.medium) }
+                                if priced { Text(r.cost.map { Format.money($0) } ?? "no price").fontWeight(.medium) }
                             }
                         }
                     }
@@ -280,8 +280,8 @@ private struct BilledCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Faturado pela API").font(.cardTitle)
-                        if !rows.isEmpty { Text("Valores do fornecedor, por dia em UTC. O dia atual pode estar incompleto.").font(.caption11).foregroundStyle(Theme.secondary) }
+                        Text("Billed by the API").font(.cardTitle)
+                        if !rows.isEmpty { Text("Amounts reported by Anthropic, per UTC day. Today may be incomplete.").font(.caption11).foregroundStyle(Theme.secondary) }
                     }
                     Spacer()
                     if !rows.isEmpty { Text(Format.money(snapshot.billedTotals(from: from))).font(.figure) }
@@ -291,12 +291,12 @@ private struct BilledCard: View {
                     ForEach(items.prefix(8), id: \.item) { i in
                         HStack { Text(i.item).lineLimit(1); Spacer(); Text(Format.money(i.amount, i.currency)).monospacedDigit().fontWeight(.medium) }.font(.body12)
                     }
-                    if items.count > 8 { Text("e mais \(items.count - 8) linhas").font(.caption11).foregroundStyle(Theme.tertiary) }
+                    if items.count > 8 { Text("and \(items.count - 8) more").font(.caption11).foregroundStyle(Theme.tertiary) }
                 }
             }
         }
     }
     private var message: String {
-        snapshot.status(.claudeAdmin).state == .connected ? "Sem custos neste período." : "Liga uma chave de administração nas Definições para ver o custo faturado."
+        snapshot.status(.claudeAdmin).state == .connected ? "No costs in this period." : "Add an admin key in Settings to see the billed cost."
     }
 }

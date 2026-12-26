@@ -51,7 +51,7 @@ struct RingGauge: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue([percent.map { "\(Format.percent($0)) usado" } ?? "sem dados", severity.label, caption].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([percent.map { "\(Format.percent($0)) used" } ?? "no data", severity.label, caption].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
@@ -85,7 +85,7 @@ struct LimitRow: View {
                 if let s = severity.symbol { Image(systemName: s).font(.system(size: 10)).foregroundStyle(severity.tint(tint)) }
                 Text(limit.title).foregroundStyle(Theme.text)
                 Spacer(minLength: 8)
-                if let r = limit.resetsAt { Text((compact ? "" : "repõe em ") + Format.remaining(until: r, from: now)).foregroundStyle(Theme.secondary).help("Repõe \(Format.dateTime(r))") }
+                if let r = limit.resetsAt { Text((compact ? "" : "resets in ") + Format.remaining(until: r, from: now)).foregroundStyle(Theme.secondary).help("Resets \(Format.dateTime(r))") }
                 Text(Format.percent(limit.percent)).foregroundStyle(Theme.text).fontWeight(.medium).frame(minWidth: compact ? 0 : 34, alignment: .trailing)
             }
             .font(.caption11).monospacedDigit().lineLimit(1)
@@ -103,7 +103,7 @@ struct Figure: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption11).foregroundStyle(Theme.secondary)
-            Text(value ?? "Sem dados")
+            Text(value ?? "No data")
                 .font(value == nil ? .system(size: 13, weight: .medium) : .figure)
                 .foregroundStyle(value == nil ? Theme.tertiary : Theme.text)
                 .frame(height: 21)
@@ -132,9 +132,9 @@ extension ConnectionState {
     var isFailure: Bool { if case .failed = self { true } else { false } }
     var label: String {
         switch self {
-        case .notConfigured: "Por ligar"
+        case .notConfigured: "Not connected"
         case .noData(let why): why
-        case .connected: "Ligado"
+        case .connected: "Connected"
         case .failed(let why): why
         }
     }

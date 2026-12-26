@@ -49,7 +49,7 @@ render("popover-critical") { popover(AppModel(snapshot: Fixtures.critical, setti
 render("popover-first-use") { popover(AppModel(snapshot: Fixtures.firstUse, settings: settings)) }
 render("popover-empty") { popover(AppModel(snapshot: DashboardSnapshot(), settings: settings)) }
 render("popover-loading") { popover(AppModel(snapshot: DashboardSnapshot(), settings: settings, hasLoaded: false, isRefreshing: true)) }
-render("popover-error") { popover(AppModel(snapshot: DashboardSnapshot(), settings: settings, fatalError: "O ficheiro da base de dados está danificado ou sem permissões de leitura.")) }
+render("popover-error") { popover(AppModel(snapshot: DashboardSnapshot(), settings: settings, fatalError: "The database file is damaged or cannot be read.")) }
 for (name, s) in [("full", Fixtures.full), ("first-use", Fixtures.firstUse)] {
     render("analytics-\(name)", width: 900) { AnalyticsContent(period: .month).padding(24).environment(AppModel(snapshot: s, settings: settings)) }
 }

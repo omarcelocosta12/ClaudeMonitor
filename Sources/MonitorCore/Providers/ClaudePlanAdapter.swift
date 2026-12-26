@@ -21,7 +21,7 @@ public struct ClaudePlanAdapter: UsageAdapter {
     public func collect(into store: MonitorStore, configuration: MonitorConfiguration, now: Date) async throws -> ConnectionState {
         guard configuration.claudePlanEnabled else { return .notConfigured }
         guard let binary = binaries.first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }) else {
-            return .noData("Não encontrei o Claude Code instalado.")
+            return .noData("Claude Code is not installed on this Mac.")
         }
         let home = FileManager.default.homeDirectoryForCurrentUser
         let dir = FileManager.default.temporaryDirectory.appending(path: "ClaudeMonitor-cli", directoryHint: .isDirectory)
@@ -31,14 +31,14 @@ public struct ClaudePlanAdapter: UsageAdapter {
                    "PATH": "\(binary.deletingLastPathComponent().path):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"]
         let output: Data
         do { output = try await Subprocess.run(binary, Self.arguments, environment: env, directory: dir, timeout: 30) }
-        catch is Subprocess.TimedOut { throw AdapterError("O Claude Code não respondeu a tempo.") }
-        catch { throw AdapterError("Não consegui executar o Claude Code.") }
+        catch is Subprocess.TimedOut { throw AdapterError("Claude Code did not respond in time.") }
+        catch { throw AdapterError("Claude Code could not be run.") }
         switch Self.parse(output, now: now) {
         case .limits(let l):
             try store.save(.init(limits: l))
             return .connected
-        case .unavailable: return .noData("O Claude Code não devolveu limites. Inicia sessão com a tua subscrição no Terminal: claude auth login")
-        case .unsupported: throw AdapterError("Esta versão do Claude Code não comunica limites. Atualiza-o.")
+        case .unavailable: return .noData("Claude Code returned no limits. Sign in with your subscription in Terminal: claude auth login")
+        case .unsupported: throw AdapterError("This version of Claude Code does not report limits. Update it.")
         }
     }
 

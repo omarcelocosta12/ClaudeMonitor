@@ -42,7 +42,7 @@ enum Fixtures {
     static var critical: DashboardSnapshot {
         var s = full
         s.limits = [limit(.claudePlan, .session, 97, hours: 0.6, ago: 1500), limit(.claudePlan, .weekly, 84, hours: 30, ago: 1500)]
-        s.statuses[.claudePlan] = .init(state: .failed("O Claude Code não respondeu a tempo."), lastSuccess: now.addingTimeInterval(-1500))
+        s.statuses[.claudePlan] = .init(state: .failed("Claude Code did not respond in time."), lastSuccess: now.addingTimeInterval(-1500))
         s.contexts[0].tokens = 912_000
         return s
     }

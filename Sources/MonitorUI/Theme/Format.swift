@@ -2,20 +2,20 @@ import Foundation
 import MonitorCore
 
 enum Format {
-    static let locale = Locale(identifier: "pt_PT")
+    static let locale = Locale(identifier: "en_GB")
 
     static func number(_ v: Double, digits: Int) -> String {
         v.formatted(.number.precision(.fractionLength(0...digits)).locale(locale))
     }
 
-    /// 842 · 12,9 mil · 3,4 M · 1,2 mil M
+    /// 842 · 12.9K · 3.4M · 1.2B
     static func tokens(_ n: Int) -> String {
         let v = Double(n)
         switch v {
         case ..<1_000: return "\(n)"
-        case ..<999_500: return number(v / 1_000, digits: v < 99_950 ? 1 : 0) + " mil"
-        case ..<999_500_000: return number(v / 1_000_000, digits: v < 99_950_000 ? 1 : 0) + " M"
-        default: return number(v / 1_000_000_000, digits: 1) + " mil M"
+        case ..<999_500: return number(v / 1_000, digits: v < 99_950 ? 1 : 0) + "K"
+        case ..<999_500_000: return number(v / 1_000_000, digits: v < 99_950_000 ? 1 : 0) + "M"
+        default: return number(v / 1_000_000_000, digits: 1) + "B"
         }
     }
 
@@ -41,7 +41,7 @@ enum Format {
 
     static func ago(_ date: Date, from now: Date) -> String {
         let s = now.timeIntervalSince(date)
-        return s < 60 ? "agora mesmo" : "há " + remaining(until: now, from: date.addingTimeInterval(59))
+        return s < 60 ? "just now" : remaining(until: now, from: date.addingTimeInterval(59)) + " ago"
     }
 
     static func dateTime(_ d: Date) -> String {
@@ -64,9 +64,9 @@ enum Format {
 extension UsageSource {
     var title: String {
         switch self {
-        case .claudeCode: "Claude Code neste Mac"
-        case .claudePlan: "Limites do plano Claude"
-        case .claudeAdmin: "API da Anthropic"
+        case .claudeCode: "Claude Code on this Mac"
+        case .claudePlan: "Claude plan limits"
+        case .claudeAdmin: "Anthropic API"
         }
     }
 }
@@ -74,16 +74,16 @@ extension UsageSource {
 extension Period {
     var short: String { switch self { case .day: "24 h"; case .week: "7 d"; case .month: "30 d"; case .quarter: "90 d" } }
     var long: String {
-        switch self { case .day: "Últimas 24 horas"; case .week: "Últimos 7 dias"; case .month: "Últimos 30 dias"; case .quarter: "Últimos 90 dias" }
+        switch self { case .day: "Last 24 hours"; case .week: "Last 7 days"; case .month: "Last 30 days"; case .quarter: "Last 90 days" }
     }
 }
 
 extension LimitReading {
     var title: String {
         switch window {
-        case .session: "Sessão"
-        case .weekly: "Semana"
-        case .weeklyScoped(let scope): scope.map { "Semana · \($0)" } ?? "Semana (modelo)"
+        case .session: "Session"
+        case .weekly: "Week"
+        case .weeklyScoped(let scope): scope.map { "Week · \($0)" } ?? "Week (model)"
         case .other(let name): name
         }
     }

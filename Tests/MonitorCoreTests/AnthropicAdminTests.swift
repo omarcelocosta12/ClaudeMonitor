@@ -43,7 +43,7 @@ final class FakeServer: @unchecked Sendable {
         #expect(server.requests.allSatisfy { $0.value(forHTTPHeaderField: "x-api-key") == "test-key" && !$0.url!.absoluteString.contains("test-key") })
     }
     @Test func explainsRefusals() async throws {
-        for (code, text) in [(401, "Credencial recusada"), (403, "A chave não é de administração"), (503, "Serviço indisponível (503)")] {
+        for (code, text) in [(401, "Key rejected"), (403, "This is not an admin key"), (503, "Service unavailable (503)")] {
             let a = AnthropicAdminAdapter(secrets: secrets, http: FakeServer { _ in (code, "{}") }.client)
             await #expect(throws: AdapterError(text)) { _ = try await a.collect(into: MonitorStore(inMemory: ()), configuration: config, now: testNow) }
         }

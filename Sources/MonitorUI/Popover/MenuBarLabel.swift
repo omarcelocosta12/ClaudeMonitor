@@ -10,10 +10,10 @@ public struct MenuBarLabel: View {
         HStack(spacing: 4) {
             Image(nsImage: Self.icon(percent: limit.map { choice == .used ? $0.percent : $0.remainingPercent }))
             if let limit, choice != .hidden {
-                Text(choice == .used ? Format.percent(limit.percent) : "\(Format.percent(limit.remainingPercent)) livre").monospacedDigit()
+                Text(choice == .used ? Format.percent(limit.percent) : "\(Format.percent(limit.remainingPercent)) left").monospacedDigit()
             }
         }
-        .accessibilityLabel(limit.map { "ClaudeMonitor, \(Format.percent($0.remainingPercent)) disponível, limite: \($0.title.lowercased())" } ?? "ClaudeMonitor")
+        .accessibilityLabel(limit.map { "ClaudeMonitor, \(Format.percent($0.remainingPercent)) left, \($0.title.lowercased()) limit" } ?? "ClaudeMonitor")
     }
 
     /// Template image, so macOS colors it for light, dark and tinted menu bars.

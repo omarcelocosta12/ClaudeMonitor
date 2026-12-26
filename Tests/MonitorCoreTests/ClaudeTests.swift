@@ -77,7 +77,7 @@ import Testing
     @Test func saysSoWhenThereIsNothingToRead() async throws {
         let dir = try TempDir()
         let s = try await ClaudeCodeAdapter(roots: [dir.url]).collect(into: MonitorStore(inMemory: ()), configuration: config, now: testNow)
-        #expect(s == .noData("Sem sessões do Claude Code"))
+        #expect(s == .noData("No Claude Code sessions"))
     }
 }
 

@@ -1,13 +1,11 @@
-# Segurança
+# Security
 
-Comunica falhas em privado, em **Security > Report a vulnerability** neste repositório. Não abras uma issue pública.
+Report vulnerabilities privately, through **Security > Report a vulnerability** in this repository. Do not open a public issue.
 
-Não incluas chaves, credenciais nem registos do Claude Code: podem conter texto das tuas conversas.
+Do not include keys, credentials or Claude Code transcripts: they can contain text from your conversations.
 
-*Report vulnerabilities privately through **Security > Report a vulnerability**. Never include keys or Claude Code transcripts.*
+## What the app does
 
-## O que a app faz
-
-- Lê `~/.claude/projects` e guarda contagens, modelos, datas e custos. Nunca guarda o texto das conversas.
-- Executa `claude -p /usage` se ativares os limites. Nunca lê as credenciais do Claude.
-- Guarda a chave de administração, se a adicionares, no Porta-chaves do macOS e envia-a só a `api.anthropic.com`.
+- Reads `~/.claude/projects` and stores counts, models, dates and costs. It never stores the text of conversations.
+- Runs `claude -p /usage` if you turn limits on. It never reads your Claude credentials.
+- Keeps the admin key, if you add one, in the macOS Keychain and sends it only to `api.anthropic.com`.

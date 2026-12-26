@@ -10,10 +10,10 @@ public struct SettingsView: View {
 
     public var body: some View {
         TabView(selection: $tab) {
-            GeneralSettings().tabItem { Label("Geral", systemImage: "gearshape") }.tag(Tab.general)
+            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag(Tab.general)
             ClaudeSettings().tabItem { Label("Claude", systemImage: "gauge.with.dots.needle.33percent") }.tag(Tab.claude)
-            AlertSettings().tabItem { Label("Notificações", systemImage: "bell") }.tag(Tab.alerts)
-            DataSettings().tabItem { Label("Dados", systemImage: "internaldrive") }.tag(Tab.data)
+            AlertSettings().tabItem { Label("Notifications", systemImage: "bell") }.tag(Tab.alerts)
+            DataSettings().tabItem { Label("Data", systemImage: "internaldrive") }.tag(Tab.data)
         }
         .frame(width: 540, height: 520)
         .tint(Theme.accentFill)
@@ -34,24 +34,24 @@ private struct GeneralSettings: View {
         @Bindable var settings = model.settings
         Form {
             Section {
-                Picker("Aspeto", selection: $settings.appearance) { ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0) } }
+                Picker("Appearance", selection: $settings.appearance) { ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0) } }
                 VStack(alignment: .leading, spacing: 4) {
-                    Picker("Percentagem na barra de menus", selection: $settings.menuBarValue) { ForEach(MenuBarValue.allCases) { Text($0.title).tag($0) } }
-                    Text("Usa o limite mais apertado, entre a sessão e a semana.").font(.caption11).foregroundStyle(.secondary)
+                    Picker("Menu bar percentage", selection: $settings.menuBarValue) { ForEach(MenuBarValue.allCases) { Text($0.title).tag($0) } }
+                    Text("Follows the tightest limit, session or week.").font(.caption11).foregroundStyle(.secondary)
                 }
-                Toggle("Abrir ao iniciar sessão", isOn: Binding(get: { atLogin }, set: { on in
+                Toggle("Open at login", isOn: Binding(get: { atLogin }, set: { on in
                     problem = model.setOpensAtLogin(on)
                     atLogin = model.opensAtLogin
                 }))
                 if let problem { ProblemText(problem) }
             }
             Section {
-                Picker("Atualizar a cada", selection: $settings.refreshMinutes) {
-                    ForEach([1, 5, 15, 30, 60], id: \.self) { Text($0 == 60 ? "1 hora" : $0 == 1 ? "1 minuto" : "\($0) minutos").tag($0) }
+                Picker("Refresh every", selection: $settings.refreshMinutes) {
+                    ForEach([1, 5, 15, 30, 60], id: \.self) { Text($0 == 60 ? "1 hour" : $0 == 1 ? "1 minute" : "\($0) minutes").tag($0) }
                 }
                 .onChange(of: settings.refreshMinutes) { model.reschedule() }
             } footer: {
-                FooterText("Os limites do Claude são lidos no máximo a cada 4 minutos e a API a cada 15, para respeitar o serviço. O botão de atualizar ignora esta espera.")
+                FooterText("Limits are read at most every 4 minutes and the API every 15, to go easy on the service. The refresh button skips this wait.")
             }
         }
         .formStyle(.grouped)
@@ -67,13 +67,13 @@ private struct ClaudeSettings: View {
             Section {
                 SourceRow(source: .claudeCode, status: s.status(.claudeCode))
                 VStack(alignment: .leading, spacing: 4) {
-                    Toggle("Limites de sessão e semana", isOn: Binding(get: { model.settings.claudePlanEnabled }, set: { on in Task { await model.setPlanEnabled(on) } }))
-                    Text("Executa o comando /usage do Claude Code instalado, com a sessão que já lá tens. A app nunca vê as tuas credenciais.")
+                    Toggle("Session and weekly limits", isOn: Binding(get: { model.settings.claudePlanEnabled }, set: { on in Task { await model.setPlanEnabled(on) } }))
+                    Text("Runs the /usage command of the installed Claude Code, with the account you are signed in to there. The app never sees your credentials.")
                         .font(.caption11).foregroundStyle(.secondary)
                     if model.settings.claudePlanEnabled { StatusLine(state: s.status(.claudePlan).state) }
                 }
-                KeyField(secret: .anthropicAdminKey, title: "Chave de administração da API", hint: "sk-ant-admin…",
-                         help: "Lê o uso e o custo faturado da organização. As contas individuais não têm este tipo de chave.",
+                KeyField(secret: .anthropicAdminKey, title: "Admin API key", hint: "sk-ant-admin…",
+                         help: "Reads your organization's usage and billed cost. Individual accounts do not have this kind of key.",
                          link: URL(string: "https://platform.claude.com/docs/en/manage-claude/admin-api-keys")!)
             }
         }
@@ -105,20 +105,20 @@ private struct KeyField: View {
                 LabeledContent(title) {
                     HStack {
                         StatusLine(state: model.snapshot.status(secret.source).state)
-                        Button("Remover", role: .destructive) { Task { problem = await model.removeSecret(secret) } }
+                        Button("Remove", role: .destructive) { Task { problem = await model.removeSecret(secret) } }
                     }
                 }
             } else {
                 Text(title)
                 HStack {
                     SecureField("", text: $value, prompt: Text(hint)).labelsHidden().textFieldStyle(.roundedBorder).onSubmit(save).accessibilityLabel(title)
-                    Button("Guardar", action: save).disabled(value.isEmpty)
+                    Button("Save", action: save).disabled(value.isEmpty)
                 }
             }
             HStack(alignment: .firstTextBaseline) {
                 Text(help).font(.caption11).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer()
-                Link("Obter chave", destination: link).font(.caption11)
+                Link("Get a key", destination: link).font(.caption11)
             }
             if let problem { ProblemText(problem) }
         }
@@ -136,20 +136,20 @@ private struct AlertSettings: View {
         @Bindable var settings = model.settings
         Form {
             Section {
-                Toggle("Avisar quando um limite estiver a acabar", isOn: Binding(get: { settings.notificationsEnabled }, set: { on in
+                Toggle("Notify me when a limit is running out", isOn: Binding(get: { settings.notificationsEnabled }, set: { on in
                     Task { denied = !(await model.setNotifications(on)) }
                 }))
                 if denied {
                     HStack {
-                        ProblemText("O macOS está a bloquear as notificações desta app.")
+                        ProblemText("macOS is blocking notifications from this app.")
                         Spacer()
-                        Link("Abrir Definições do Sistema", destination: URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
+                        Link("Open System Settings", destination: URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
                     }
                 }
-            } footer: { FooterText("Cada aviso chega uma vez por período. Só o segundo tem som.") }
-            Section("Níveis") {
-                ThresholdRow(title: "Primeiro aviso", value: $settings.warnPercent, range: 50...90, tint: Theme.warning)
-                ThresholdRow(title: "Aviso urgente", value: $settings.criticalPercent, range: 91...100, tint: Theme.critical)
+            } footer: { FooterText("Each alert arrives once per period. Only the second one makes a sound.") }
+            Section("Levels") {
+                ThresholdRow(title: "First alert", value: $settings.warnPercent, range: 50...90, tint: Theme.warning)
+                ThresholdRow(title: "Urgent alert", value: $settings.criticalPercent, range: 91...100, tint: Theme.critical)
             }
         }
         .formStyle(.grouped)
@@ -179,26 +179,26 @@ private struct DataSettings: View {
         @Bindable var settings = model.settings
         Form {
             Section {
-                Picker("Guardar o histórico durante", selection: $settings.retentionDays) {
-                    Text("90 dias").tag(90); Text("1 ano").tag(365); Text("2 anos").tag(730); Text("Sempre").tag(0)
+                Picker("Keep history for", selection: $settings.retentionDays) {
+                    Text("90 days").tag(90); Text("1 year").tag(365); Text("2 years").tag(730); Text("Forever").tag(0)
                 }
-                LabeledContent("Localização") {
-                    Button("Mostrar no Finder") { if let url = try? MonitorStore.defaultURL() { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
+                LabeledContent("Location") {
+                    Button("Show in Finder") { if let url = try? MonitorStore.defaultURL() { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
                 }
-                LabeledContent("Histórico deste Mac") { Button("Apagar…", role: .destructive) { confirming = true } }
+                LabeledContent("History on this Mac") { Button("Delete…", role: .destructive) { confirming = true } }
                 if let problem { ProblemText(problem) }
             } footer: {
-                FooterText("O histórico guarda contagens, modelos, custos e limites. Nunca o texto das conversas. As chaves ficam no Porta-chaves do macOS.")
+                FooterText("History holds counts, models, costs and limits. Never the text of your conversations. Keys stay in the macOS Keychain.")
             }
-            Section("Ligações externas") {
-                Text("A app só contacta api.anthropic.com, e só se guardares uma chave. Os limites do plano são pedidos pelo Claude Code. Não há telemetria.")
+            Section("External connections") {
+                Text("The app only contacts api.anthropic.com, and only if you save a key. Plan limits are requested by Claude Code. There is no telemetry.")
                     .font(.body12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)
-        .confirmationDialog("Apagar todo o histórico?", isPresented: $confirming) {
-            Button("Apagar histórico", role: .destructive) { Task { problem = await model.eraseHistory() } }
-        } message: { Text("Não dá para anular. A app volta a ler o que ainda existir neste Mac, mas o Claude Code apaga as sessões antigas e essas perdem-se.") }
+        .confirmationDialog("Delete all history?", isPresented: $confirming) {
+            Button("Delete History", role: .destructive) { Task { problem = await model.eraseHistory() } }
+        } message: { Text("This cannot be undone. The app will read again whatever is still on this Mac, but Claude Code deletes old sessions and those will be lost.") }
     }
 }
 

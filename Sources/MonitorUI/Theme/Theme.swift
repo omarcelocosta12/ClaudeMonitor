@@ -68,7 +68,7 @@ enum Severity {
         switch self { case .normal: nil; case .warning: "exclamationmark.triangle.fill"; case .critical: "exclamationmark.octagon.fill" }
     }
     var label: String? {
-        switch self { case .normal: nil; case .warning: "Perto do limite"; case .critical: "Quase esgotado" }
+        switch self { case .normal: nil; case .warning: "Close to the limit"; case .critical: "Almost used up" }
     }
 }
 

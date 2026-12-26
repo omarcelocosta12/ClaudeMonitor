@@ -16,7 +16,7 @@ public struct HTTPClient: Sendable {
         let session = URLSession(configuration: c, delegate: NoRedirects(), delegateQueue: nil)
         return HTTPClient { request in
             let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse else { throw AdapterError("Resposta inválida do servidor.") }
+            guard let http = response as? HTTPURLResponse else { throw AdapterError("The server sent an invalid response.") }
             return (data, http)
         }
     }()
@@ -39,10 +39,10 @@ public struct HTTPClient: Sendable {
         let data: Data, http: HTTPURLResponse
         do { (data, http) = try await transport(request) }
         catch let e as URLError {
-            throw AdapterError(e.code == .notConnectedToInternet ? "Sem ligação à Internet." : "Não consegui contactar o servidor.")
+            throw AdapterError(e.code == .notConnectedToInternet ? "No internet connection." : "The server could not be reached.")
         }
         guard http.statusCode == 200 else { throw HTTPFailure(status: http.statusCode) }
-        do { return try JSONDecoder().decode(T.self, from: data) } catch { throw AdapterError("O servidor respondeu num formato inesperado.") }
+        do { return try JSONDecoder().decode(T.self, from: data) } catch { throw AdapterError("The server replied in an unexpected format.") }
     }
 }
 
@@ -51,11 +51,11 @@ struct HTTPFailure: Error, Equatable {
     /// Turns a status into words. `denied` says what the credential needs.
     func explained(denied: String) -> AdapterError {
         switch status {
-        case 401: AdapterError("Credencial recusada")
+        case 401: AdapterError("Key rejected")
         case 403: AdapterError(denied)
-        case 429: AdapterError("Demasiados pedidos. Volto a tentar mais tarde.")
-        case 500...: AdapterError("Serviço indisponível (\(status))")
-        default: AdapterError("Pedido recusado (\(status))")
+        case 429: AdapterError("Too many requests. The app will try again later.")
+        case 500...: AdapterError("Service unavailable (\(status))")
+        default: AdapterError("Request rejected (\(status))")
         }
     }
 }

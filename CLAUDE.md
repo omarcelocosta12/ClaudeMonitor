@@ -17,7 +17,7 @@ Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 
 - Never show an invented number. Missing data says it is missing, and why.
 - Estimated cost (tokens x list price) and billed cost (reported by the provider) never share a figure or a label.
 - `UsageScope.device` and `.api` can describe the same calls: never add them together.
-- UI text is European Portuguese. Code and commits are in English.
+- UI text, docs, code and commits are in English (en_GB formats). Dates spell the month, never 05/12.
 
 ## Decisions
 - Use `@ViewState`, not `@State`. In SDK 27 `@State` is a macro whose plugin ships only with full Xcode.

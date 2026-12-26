@@ -12,7 +12,7 @@ public struct AnalyticsView: View {
             .toolbar {
                 ToolbarItem { PeriodPicker(selection: $period, options: [.day, .week, .month, .quarter]) }
                 ToolbarItem {
-                    Button("Atualizar", systemImage: "arrow.clockwise", action: model.refresh).disabled(model.isRefreshing).keyboardShortcut("r")
+                    Button("Refresh", systemImage: "arrow.clockwise", action: model.refresh).disabled(model.isRefreshing).keyboardShortcut("r")
                 }
             }
             .frame(minWidth: 760, minHeight: 560)
@@ -30,7 +30,7 @@ public struct AnalyticsContent: View {
     public var body: some View {
         Group {
             if let error = model.fatalError {
-                Notice(symbol: "externaldrive.badge.exclamationmark", title: "Não consegui abrir os dados", message: error, action: ("Tentar de novo", model.refresh))
+                Notice(symbol: "externaldrive.badge.exclamationmark", title: "Your data could not be opened", message: error, action: ("Try Again", model.refresh))
             } else {
                 UsagePage(snapshot: model.snapshot, settings: model.settings, period: period)
             }
