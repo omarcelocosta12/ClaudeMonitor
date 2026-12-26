@@ -1,0 +1,148 @@
+import Foundation
+
+/// Whether a source describes activity recorded on this Mac or an organization's API account.
+/// The two can overlap (Claude Code running on an API key), so totals never add them together.
+public enum UsageScope: String, Codable, Sendable {
+    case device
+    case api
+}
+
+/// Every place a number can come from. Shown to the user next to the number.
+public enum UsageSource: String, CaseIterable, Codable, Sendable {
+    case claudeCode = "claude.code"
+    case claudePlan = "claude.plan"
+    case claudeAdmin = "claude.admin"
+
+    public var scope: UsageScope {
+        switch self {
+        case .claudeCode, .claudePlan: .device
+        case .claudeAdmin: .api
+        }
+    }
+}
+
+/// Normalized token counts. The five fields never overlap, so `total` is a plain sum.
+public struct TokenCounts: Equatable, Sendable, Codable {
+    public var input: Int
+    public var cacheWrite5m: Int
+    public var cacheWrite1h: Int
+    public var cacheRead: Int
+    public var output: Int
+
+    public init(input: Int = 0, cacheWrite5m: Int = 0, cacheWrite1h: Int = 0, cacheRead: Int = 0, output: Int = 0) {
+        self.input = input
+        self.cacheWrite5m = cacheWrite5m
+        self.cacheWrite1h = cacheWrite1h
+        self.cacheRead = cacheRead
+        self.output = output
+    }
+
+    public var cacheWrite: Int { cacheWrite5m + cacheWrite1h }
+    public var total: Int { input + cacheWrite + cacheRead + output }
+
+    public static func + (a: Self, b: Self) -> Self {
+        .init(input: a.input + b.input, cacheWrite5m: a.cacheWrite5m + b.cacheWrite5m,
+              cacheWrite1h: a.cacheWrite1h + b.cacheWrite1h, cacheRead: a.cacheRead + b.cacheRead,
+              output: a.output + b.output)
+    }
+}
+
+/// One response (local sources) or one time bucket (API sources).
+public struct UsageRecord: Equatable, Sendable {
+    public var source: UsageSource
+    /// Stable identity within the source. Writing the same key twice replaces, never adds.
+    public var key: String
+    public var timestamp: Date
+    /// Calendar day the record belongs to: local for events, UTC for API buckets.
+    public var day: String
+    public var model: String
+    public var tokens: TokenCounts
+    public var webSearches: Int
+    public var speed: String?
+    public var geo: String?
+    /// List-price estimate in USD. Nil when the model has no known price.
+    public var estimatedCost: Double?
+    public var isSidechain: Bool
+    /// Responses covered by this record. Zero when the provider does not report it.
+    public var requests: Int
+
+    public init(source: UsageSource, key: String, timestamp: Date, day: String, model: String, tokens: TokenCounts,
+                webSearches: Int = 0, speed: String? = nil, geo: String? = nil, estimatedCost: Double? = nil,
+                isSidechain: Bool = false, requests: Int = 1) {
+        self.source = source; self.key = key; self.timestamp = timestamp; self.day = day; self.model = model
+        self.tokens = tokens; self.webSearches = webSearches; self.speed = speed; self.geo = geo
+        self.estimatedCost = estimatedCost; self.isSidechain = isSidechain
+        self.requests = requests
+    }
+}
+
+/// An amount the provider says it billed. Never derived from tokens.
+public struct BilledCost: Equatable, Sendable {
+    public var source: UsageSource
+    public var day: String
+    public var item: String
+    public var amount: Double
+    public var currency: String
+
+    public init(source: UsageSource, day: String, item: String, amount: Double, currency: String) {
+        self.source = source; self.day = day; self.item = item; self.amount = amount; self.currency = currency
+    }
+}
+
+/// A limit window as reported by the provider.
+public struct LimitReading: Equatable, Sendable, Identifiable {
+    public enum Window: Equatable, Sendable {
+        case session
+        case weekly
+        case weeklyScoped(String?)
+        case other(String)
+    }
+
+    public var source: UsageSource
+    public var kind: String
+    public var window: Window
+    /// Share used, 0–100. Providers can report values above 100.
+    public var percent: Double
+    public var resetsAt: Date?
+    public var capturedAt: Date
+
+    public init(source: UsageSource, kind: String, window: Window, percent: Double, resetsAt: Date?, capturedAt: Date) {
+        self.source = source; self.kind = kind; self.window = window; self.percent = percent
+        self.resetsAt = resetsAt; self.capturedAt = capturedAt
+    }
+
+    public var id: String { "\(source.rawValue):\(kind)" }
+
+    /// Whole points left. Complements the rounded share used, so the two always add up to 100.
+    public var remainingPercent: Double { max(0, 100 - percent.rounded()) }
+
+    /// After the reset time the old percentage no longer describes anything.
+    public func isExpired(at now: Date) -> Bool { resetsAt.map { $0 <= now } ?? false }
+}
+
+public enum ConnectionState: Equatable, Sendable {
+    /// The user has not turned this source on.
+    case notConfigured
+    /// Configured or automatic, but there is nothing on this Mac to read.
+    case noData(String)
+    case connected
+    case failed(String)
+}
+
+public struct SourceStatus: Equatable, Sendable {
+    public var state: ConnectionState
+    public var lastSuccess: Date?
+    public init(state: ConnectionState, lastSuccess: Date? = nil) {
+        self.state = state; self.lastSuccess = lastSuccess
+    }
+}
+
+/// What a provider adapter produces in one refresh.
+public struct ProviderBatch: Sendable {
+    public var records: [UsageRecord] = []
+    public var billed: [BilledCost] = []
+    public var limits: [LimitReading] = []
+    public init(records: [UsageRecord] = [], billed: [BilledCost] = [], limits: [LimitReading] = []) {
+        self.records = records; self.billed = billed; self.limits = limits
+    }
+}

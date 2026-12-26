@@ -1,0 +1,30 @@
+# ClaudeMonitor
+
+Native macOS menu bar app that shows Claude and Claude Code usage. Claude only, by decision (2026-12-26): no other providers.
+Audience: Claude Code users, through a public GitHub repository.
+
+## Stack
+Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 15+. SwiftPM, no Xcode project.
+
+## Commands
+- `swift build` / `swift test`
+- `scripts/build-app.sh`: builds `dist/ClaudeMonitor.app` (ad-hoc signed unless `SIGN_IDENTITY` is set)
+- `swift run UIPreview previews`: renders every view and state to PNG
+
+## Rules
+- **The interface gets the same care as the functionality.** No placeholder components or generic charts in a finished
+  phase. A UI phase closes only after reviewing renders in light and dark, including empty, loading and error states.
+- Never show an invented number. Missing data says it is missing, and why.
+- Estimated cost (tokens x list price) and billed cost (reported by the provider) never share a figure or a label.
+- `UsageScope.device` and `.api` can describe the same calls: never add them together.
+- UI text is European Portuguese. Code and commits are in English.
+
+## Decisions
+- Use `@ViewState`, not `@State`. In SDK 27 `@State` is a macro whose plugin ships only with full Xcode.
+- Tests use Swift Testing because XCTest is not in the Command Line Tools.
+- Claude plan limits come from the official `claude` binary (`/usage`, `usage_report`). Never read or send Claude
+  OAuth credentials: Anthropic's terms do not allow third-party apps to handle them.
+- Claude Code repeats a response over several transcript lines. Deduplicate by message id + request id.
+- Not sandboxed: the app must read `~/.claude` and run `claude`.
+- The menu bar shows what is left of the tightest limit (session or week, not single-model limits); the rings show what is used.
+- No Anthropic or Claude logos. Screenshots in `docs/` use fixture data, never a real account.

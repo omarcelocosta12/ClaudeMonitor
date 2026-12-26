@@ -1,0 +1,56 @@
+import Foundation
+import MonitorCore
+
+/// Invented values for layout review only.
+enum Fixtures {
+    static let now = Date.now
+    static func limit(_ s: UsageSource, _ w: LimitReading.Window, _ p: Double, hours: Double, ago: Double = 60) -> LimitReading {
+        .init(source: s, kind: "\(w)", window: w, percent: p, resetsAt: now.addingTimeInterval(hours * 3600), capturedAt: now.addingTimeInterval(-ago))
+    }
+    static func wave(_ i: Int) -> Double { 0.55 + 0.4 * sin(Double(i) * 1.7) + (i % 7 < 2 ? -0.1 : 0.12) }
+
+    static var usage: [DailyUsage] {
+        Days.last(90, endingAt: now).enumerated().flatMap { i, d -> [DailyUsage] in
+            let k = max(0.03, wave(i))
+            func t(_ s: Double) -> TokenCounts { .init(input: Int(90_000 * s), cacheWrite5m: 0, cacheWrite1h: Int(2_400_000 * s), cacheRead: Int(61_000_000 * s), output: Int(410_000 * s)) }
+            return [.init(day: d, source: .claudeCode, model: "claude-opus-5-6", tokens: t(k), requests: Int(420 * k), estimatedCost: 41 * k, unpricedRecords: 0),
+                    .init(day: d, source: .claudeCode, model: "claude-fable-5-2", tokens: t(k * 0.24), requests: Int(88 * k), estimatedCost: 19 * k, unpricedRecords: 0),
+                    .init(day: d, source: .claudeCode, model: "claude-haiku-5-5", tokens: t(k * 0.03), requests: Int(30 * k), estimatedCost: 0.2 * k, unpricedRecords: 0)]
+        }
+    }
+    static var hourly: [HourlyUsage] {
+        let h0 = Calendar.current.dateInterval(of: .hour, for: now)!.start
+        return (0..<24).map { .init(hour: h0.addingTimeInterval(Double(-$0) * 3600), source: .claudeCode, tokens: .init(cacheRead: Int(5_000_000 * max(0, wave($0)))), estimatedCost: 3 * max(0, wave($0))) }
+    }
+    static let ok = SourceStatus(state: .connected, lastSuccess: now.addingTimeInterval(-90))
+    static var history: [LimitReading] {
+        (0..<240).flatMap { i -> [LimitReading] in
+            let at = now.addingTimeInterval(Double(i - 239) * 2520)
+            return [.init(source: .claudePlan, kind: "session", window: .session, percent: Double(i % 7) * 11 + 4, resetsAt: nil, capturedAt: at),
+                    .init(source: .claudePlan, kind: "weekly_all", window: .weekly, percent: Double(i) * 0.26, resetsAt: nil, capturedAt: at)]
+        }
+    }
+
+    static var full: DashboardSnapshot {
+        .init(generatedAt: now,
+              statuses: [.claudeCode: ok, .claudePlan: ok, .claudeAdmin: ok],
+              limits: [limit(.claudePlan, .session, 42, hours: 2.2), limit(.claudePlan, .weekly, 63, hours: 76), limit(.claudePlan, .weeklyScoped("Fable"), 28, hours: 76)],
+              limitHistory: history, daily: usage, hourly: hourly,
+              billed: Days.last(30, endingAt: now).enumerated().map { .init(source: .claudeAdmin, day: $1, item: "Claude Opus 5.6 · Output", amount: 2.4 * max(0.05, wave($0)), currency: "USD") },
+              contexts: [.init(source: .claudeCode, model: "claude-opus-5-6", tokens: 182_400, timestamp: now)])
+    }
+    static var critical: DashboardSnapshot {
+        var s = full
+        s.limits = [limit(.claudePlan, .session, 97, hours: 0.6, ago: 1500), limit(.claudePlan, .weekly, 84, hours: 30, ago: 1500)]
+        s.statuses[.claudePlan] = .init(state: .failed("O Claude Code não respondeu a tempo."), lastSuccess: now.addingTimeInterval(-1500))
+        s.contexts[0].tokens = 912_000
+        return s
+    }
+    static var firstUse: DashboardSnapshot {
+        var s = full
+        s.limits = []; s.limitHistory = []; s.billed = []
+        s.daily = s.daily.filter { $0.source == .claudeCode }
+        s.statuses = [.claudeCode: ok]
+        return s
+    }
+}
