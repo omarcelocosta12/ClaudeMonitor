@@ -39,6 +39,9 @@ public struct TokenCounts: Equatable, Sendable, Codable {
 
     public var cacheWrite: Int { cacheWrite5m + cacheWrite1h }
     public var total: Int { input + cacheWrite + cacheRead + output }
+    /// Tokens processed for the first time. Every response reads the whole conversation again from the cache, so
+    /// `total` grows to many times the work done; views lead with this figure and name cache reads apart.
+    public var new: Int { input + cacheWrite + output }
 
     public static func + (a: Self, b: Self) -> Self {
         .init(input: a.input + b.input, cacheWrite5m: a.cacheWrite5m + b.cacheWrite5m,

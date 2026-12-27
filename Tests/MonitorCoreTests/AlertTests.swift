@@ -31,5 +31,10 @@ import Testing
         #expect(left([l(.session, 8), l(.weekly, 82, resets: -1)]) == 92)
         #expect(left([]) == nil)
     }
+    @Test func newTokensLeaveCacheReadsOut() {
+        let t = TokenCounts(input: 404, cacheWrite5m: 200, cacheWrite1h: 1_000, cacheRead: 47_303_343, output: 300)
+        #expect(t.new == 1_904)
+        #expect(t.total == t.new + 47_303_343)
+    }
     @Test func ignoresExpiredWindows() { #expect(run(limit(99, resets: -1)).isEmpty) }
 }

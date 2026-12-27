@@ -16,7 +16,7 @@ public struct PopoverView: View {
         TimelineView(.everyMinute) { _ in
             let now = Date.now
             VStack(spacing: 0) {
-                PopoverHeader()
+                PopoverHeader(limit: model.headline)
                 Hairline()
                 content(now: now).padding(Theme.Space.m)
                 Hairline()
@@ -38,18 +38,28 @@ public struct PopoverView: View {
             VStack(spacing: 10) {
                 ClaudeCard(snapshot: model.snapshot, settings: model.settings, now: now, openSettings: openSettings)
                 HistoryCard(snapshot: model.snapshot, period: $period)
-                CostStrip(snapshot: model.snapshot)
+                BilledStrip(snapshot: model.snapshot)
             }
         }
     }
 }
 
 private struct PopoverHeader: View {
+    /// The same limit as the menu bar, so its "left" is explained next to the rings, which show what is used.
+    var limit: LimitReading?
     var body: some View {
         HStack(spacing: 9) {
             AppMark(size: 24)
             Text("ClaudeMonitor").font(.system(size: 14, weight: .semibold))
             Spacer()
+            if let limit {
+                HStack(spacing: 4) {
+                    Text("\(Format.percent(limit.remainingPercent)) left").fontWeight(.semibold)
+                    Text(limit.window == .session ? "this session" : "this week").foregroundStyle(Theme.secondary)
+                }
+                .font(.body12).monospacedDigit()
+                .accessibilityElement(children: .combine)
+            }
         }
         .padding(.horizontal, 14).frame(height: 48)
     }
@@ -73,9 +83,13 @@ private struct ClaudeCard: View {
         Card {
             VStack(spacing: Theme.Space.m) {
                 HStack {
-                    Text("Claude").font(.cardTitle)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Your Claude account").font(.cardTitle)
+                        if !limits.isEmpty { Text("Used across every device, reported by Claude").font(.caption11).foregroundStyle(Theme.secondary) }
+                    }
                     Spacer()
-                    StatusLine(state: snapshot.status(.claudeCode).state)
+                    // A failure is explained under the rings.
+                    if !plan.state.isFailure { StatusLine(state: plan.state) }
                 }
                 if limits.isEmpty {
                     PlanPrompt(state: plan.state, isBusy: model.isRefreshing) {
@@ -93,16 +107,6 @@ private struct ClaudeCard: View {
                         Label("\(why) Values from \(Format.ago(limits.map(\.capturedAt).max() ?? now, from: now)).", systemImage: "exclamationmark.triangle.fill")
                             .font(.caption11).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                }
-                Hairline()
-                let today = snapshot.totals([.claudeCode], days: Days.last(1, endingAt: snapshot.generatedAt))
-                let context = snapshot.contexts.first { $0.source == .claudeCode }
-                HStack(alignment: .top) {
-                    Figure(label: "Tokens today", value: today.records > 0 ? Format.tokens(today.tokens.total) : nil)
-                        .help("Includes cache reads and writes.")
-                    Figure(label: "Responses today", value: today.records > 0 ? Format.full(today.requests) : nil)
-                    Figure(label: "Context in use", value: context.map { Format.tokens($0.tokens) })
-                        .help("Input tokens of the latest Claude Code response. The transcripts do not include the window size, so there is no percentage.")
                 }
             }
         }
@@ -161,10 +165,10 @@ private struct HistoryCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Claude Code on this Mac").font(.caption11).foregroundStyle(Theme.secondary)
+                        Text("Claude Code on this Mac").font(.cardTitle)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(Format.tokens(total)).font(.figure).contentTransition(.numericText(value: Double(total)))
-                            Text("tokens").font(.caption11).foregroundStyle(Theme.secondary)
+                            Text("new tokens").font(.caption11).foregroundStyle(Theme.secondary)
                         }
                     }
                     Spacer()
@@ -176,29 +180,36 @@ private struct HistoryCard: View {
                 } else {
                     UsageChart(bars: bars, tint: Theme.violet, height: 80)
                 }
+                Hairline()
+                let today = snapshot.totals([.claudeCode], days: Days.last(1, endingAt: snapshot.generatedAt))
+                let context = snapshot.contexts.first { $0.source == .claudeCode }
+                HStack(alignment: .top) {
+                    Figure(label: "New tokens today", value: today.records > 0 ? Format.tokens(today.tokens.new) : nil)
+                        .help("Input, output and cache writes. Not counted: \(Format.tokens(today.tokens.cacheRead)) cache reads, the conversation being read again with each response.")
+                    Figure(label: "Responses today", value: today.records > 0 ? Format.full(today.requests) : nil)
+                    Figure(label: "Context in use", value: context.map { Format.tokens($0.tokens) })
+                        .help("Input tokens of the latest Claude Code response. The transcripts do not include the window size, so there is no percentage.")
+                }
             }
         }
         .zIndex(1)
     }
 }
 
-/// This month's estimate and bill, side by side and never combined.
-private struct CostStrip: View {
+/// The bill reported by Anthropic, shown only when there is one. Estimates stay in the analytics window.
+private struct BilledStrip: View {
     var snapshot: DashboardSnapshot
     var body: some View {
-        let start = String(Days.key(snapshot.generatedAt).prefix(8)) + "01"
-        let days = Days.last(31, endingAt: snapshot.generatedAt).filter { $0 >= start }
-        let t = snapshot.totals([.claudeCode], days: days)
-        let billed = snapshot.billedTotals(from: start)
-        Card {
-            HStack(alignment: .top, spacing: Theme.Space.m) {
-                Figure(label: "Estimated this month", value: t.records > 0 ? t.estimate.map { Format.money($0) } : nil,
-                       note: t.unpricedRecords > 0 ? "\(Format.full(t.unpricedRecords)) responses without a price" : "Claude Code at API prices")
-                    .help("Tokens multiplied by the API list price. On a subscription, this is not what you pay.")
-                Rectangle().fill(Theme.hairline).frame(width: 1, height: 46)
-                Figure(label: "Billed this month", value: billed.isEmpty ? nil : Format.money(billed),
-                       note: billed.isEmpty ? "needs an admin key" : "Anthropic API")
-                    .help("Cost reported by the Anthropic Admin API. Does not include subscriptions.")
+        let billed = snapshot.billedTotals(from: String(Days.key(snapshot.generatedAt).prefix(8)) + "01")
+        if !billed.isEmpty {
+            Card {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("API billed this month").font(.cardTitle)
+                    Spacer()
+                    Text(Format.money(billed)).font(.figure).monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+                .help("Cost reported by the Anthropic Admin API. Does not include subscriptions.")
             }
         }
     }

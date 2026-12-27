@@ -5,14 +5,16 @@ import SwiftUI
 enum UsageMetric: String, CaseIterable, Identifiable {
     case tokens, cost
     var id: String { rawValue }
-    var title: String { self == .tokens ? "Tokens" : "Estimated cost" }
+    var title: String { self == .tokens ? "New tokens" : "Estimated cost" }
 }
 
 struct UsageBar: Identifiable, Equatable {
     var id: String
     var title: String
     var tick: String
+    /// Cache reads are kept apart: see `TokenCounts.new`.
     var tokens: Int
+    var cacheReads: Int
     var cost: Double
 
     static func make(_ s: DashboardSnapshot, period: Period, sources: Set<UsageSource>) -> [UsageBar] {
@@ -23,7 +25,8 @@ struct UsageBar: Identifiable, Equatable {
             return (0..<24).reversed().map { back in
                 let h = current.addingTimeInterval(Double(-back) * 3600), rows = byHour[h] ?? []
                 return UsageBar(id: ISO8601.string(h), title: "\(Format.hour(h)) – \(Format.hour(h.addingTimeInterval(3600)))",
-                                tick: Format.hour(h), tokens: rows.reduce(0) { $0 + $1.tokens.total },
+                                tick: Format.hour(h), tokens: rows.reduce(0) { $0 + $1.tokens.new },
+                                cacheReads: rows.reduce(0) { $0 + $1.tokens.cacheRead },
                                 cost: rows.reduce(0) { $0 + $1.estimatedCost })
             }
         }
@@ -34,7 +37,8 @@ struct UsageBar: Identifiable, Equatable {
             let tick = period == .week
                 ? String(date.formatted(.dateTime.weekday(.abbreviated).locale(Format.locale)).prefix(3))
                 : date.formatted(.dateTime.day().month(.abbreviated).locale(Format.locale))
-            return UsageBar(id: d, title: Format.day(d), tick: tick, tokens: rows.reduce(0) { $0 + $1.tokens.total },
+            return UsageBar(id: d, title: Format.day(d), tick: tick, tokens: rows.reduce(0) { $0 + $1.tokens.new },
+                            cacheReads: rows.reduce(0) { $0 + $1.tokens.cacheRead },
                             cost: rows.reduce(0) { $0 + $1.estimatedCost })
         }
     }
@@ -95,7 +99,7 @@ struct UsageChart: View {
                         } else { hovered = nil }
                     }
                 if let b = bars.first(where: { $0.id == hovered }), let x = proxy.position(forX: b.id) {
-                    ChartTooltip(title: b.title, rows: [("Tokens", Format.full(b.tokens)), ("Estimated cost", Format.money(b.cost))])
+                    ChartTooltip(title: b.title, rows: [("New tokens", Format.full(b.tokens)), ("Cache reads", Format.full(b.cacheReads)), ("Estimated cost", Format.money(b.cost))])
                         .fixedSize()
                         .modifier(TooltipPlacement(x: plot.minX + x, width: g.size.width))
                         .allowsHitTesting(false)

@@ -83,7 +83,10 @@ private struct LimitsCard: View {
         let history = snapshot.limitHistory.filter { $0.window == .session || $0.window == .weekly }
         Card(padding: Theme.Space.l) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Text("Limits").font(.cardTitle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Account limits").font(.cardTitle)
+                    Text("Used across every device, reported by Claude").font(.caption11).foregroundStyle(Theme.secondary)
+                }
                 HStack(alignment: .center, spacing: Theme.Space.xl) {
                     ForEach(limits.prefix(3)) { l in
                         RingGauge(percent: l.percent, title: l.title, caption: l.resetsAt.map { "in " + Format.remaining(until: $0, from: snapshot.generatedAt) } ?? "no reset time",

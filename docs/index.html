@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClaudeMonitor: see what’s left of your Claude limits</title>
+<meta name="description" content="A free, open source Mac menu bar app that shows what is left of your Claude session and week. It never sees your login.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#22124f">
+<link rel="canonical" href="https://omarcelocosta12.github.io/ClaudeMonitor/">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://omarcelocosta12.github.io/ClaudeMonitor/">
+<meta property="og:title" content="Know what’s left before Claude stops">
+<meta property="og:description" content="A free, open source Mac menu bar app for your Claude session and weekly limits.">
+<meta property="og:image" content="https://omarcelocosta12.github.io/ClaudeMonitor/assets/share.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ClaudeMonitor open under the menu bar, showing 37% left this week. Demo data.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="assets/rethink-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="container bar-in">
+    <a class="mark" href="#top"><img src="assets/icon.png" width="24" height="24" alt="">ClaudeMonitor</a>
+    <p class="readout" title="This page drains as you read it">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="track" cx="12" cy="12" r="9"/><circle class="level" cx="12" cy="12" r="9" pathLength="100"/></svg>
+      <span><b data-left>100%</b> <span class="readout-more">of this page</span> left</span>
+    </p>
+    <a class="bar-link" href="https://github.com/omarcelocosta12/ClaudeMonitor">GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="top" data-from="100">
+  <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="44"/><circle class="level" cx="50" cy="50" r="44" pathLength="100"/></svg>
+  <div class="container hero-in">
+    <div class="hero-text">
+      <h1>Know what’s left before Claude stops</h1>
+      <p class="lead">A free Mac menu bar app for your session and weekly limits.</p>
+      <a class="button" href="#install">Install it on your Mac</a>
+    </div>
+    <img class="pop drop" src="assets/popover-subscription.webp" width="1116" height="1557" fetchpriority="high"
+         alt="The app’s popover. Header: 37% left this week. Rings: session 42% used, week 63%, Fable 28%. Below, a bar chart of new tokens on this Mac.">
+  </div>
+</section>
+
+<section class="login" data-from="78">
+  <div class="container">
+    <h2>It asks Claude Code.<br>It never sees your login.</h2>
+    <dl class="claims">
+      <div><dt>No login token</dt><dd>Claude Code makes the request itself, with the account you’re signed in to. <a href="https://github.com/omarcelocosta12/ClaudeMonitor/blob/main/Sources/MonitorCore/Providers/ClaudePlanAdapter.swift">Read that code</a></dd></div>
+      <div><dt>No browser cookies</dt><dd>The app doesn’t open your browser’s data, so it never asks for Full Disk Access.</dd></div>
+      <div><dt>No telemetry</dt><dd>It contacts one address, api.anthropic.com, and only if you add an admin key.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="days" data-from="50">
+  <div class="container days-in">
+    <div class="days-text">
+      <h2>Thirty days of Claude Code, model by model</h2>
+      <p>The percentages cover your whole account. Tokens are counted from the transcripts on this Mac, and the app says so.</p>
+    </div>
+    <figure>
+      <img src="assets/analytics.webp" width="2200" height="1298" loading="lazy" alt="Analytics window: a chart of new tokens per day over thirty days, and a table with responses, tokens and estimated cost for Opus, Fable and Haiku.">
+      <figcaption>Demo data. The cost is an estimate at API prices, not what a subscription costs.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="warn" data-from="20">
+  <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="44"/><circle class="level at-20" cx="50" cy="50" r="44" pathLength="100"/></svg>
+  <div class="container warn-in">
+    <div>
+      <h2>At 80% used, a silent alert</h2>
+      <p>Turn alerts on in Settings and choose your own levels. Each one arrives once per period.</p>
+    </div>
+    <img class="pop" src="assets/popover-near-limit.webp" width="1116" height="1581" loading="lazy" alt="The popover near the limits: 3% left this session. The session ring is red at 97%, the week ring amber at 84%.">
+  </div>
+</section>
+
+<section class="urgent" data-from="5">
+  <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="44"/><circle class="level at-5" cx="50" cy="50" r="44" pathLength="100"/></svg>
+  <div class="container">
+    <h2>At 95%, one with sound</h2>
+    <p>The menu bar follows whichever runs out first, your session or your week.</p>
+  </div>
+</section>
+
+<section class="install" id="install" data-from="100">
+  <div class="container install-in">
+    <div>
+      <h2>Build it from the code you can read</h2>
+      <p>There is no download to trust. Your Mac compiles the app, and it stays in the menu bar.</p>
+      <a class="button" href="https://github.com/omarcelocosta12/ClaudeMonitor">View it on GitHub</a>
+    </div>
+    <div class="steps">
+      <div class="code"><pre tabindex="0" aria-label="Install commands"><code id="commands">git clone https://github.com/omarcelocosta12/ClaudeMonitor.git
+cd ClaudeMonitor
+scripts/build-app.sh
+open dist/ClaudeMonitor.app</code></pre>
+      <button class="copy" type="button" data-copy="commands" hidden>Copy</button></div>
+      <ul>
+        <li>macOS 15 or later</li>
+        <li>Apple’s Command Line Tools: <code>xcode-select --install</code></li>
+        <li>Claude Code, signed in with your Claude subscription</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="container foot">
+    <p>An independent project, not affiliated with Anthropic. Claude is a trademark of Anthropic. Every screenshot shows demo data.</p>
+    <ul>
+      <li><a href="https://github.com/omarcelocosta12/ClaudeMonitor/blob/main/LICENSE">MIT license</a></li>
+      <li><a href="https://github.com/omarcelocosta12/ClaudeMonitor/blob/main/SECURITY.md">Security</a></li>
+      <li><a href="https://github.com/omarcelocosta12/ClaudeMonitor/issues">Report a problem</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

@@ -46,6 +46,15 @@ enum Fixtures {
         s.contexts[0].tokens = 912_000
         return s
     }
+    /// Both alert levels reached, with a healthy reading. Used on the website.
+    static var nearLimit: DashboardSnapshot {
+        var s = full
+        s.limits = [limit(.claudePlan, .session, 97, hours: 0.6), limit(.claudePlan, .weekly, 84, hours: 30)]
+        s.billed = []
+        return s
+    }
+    /// What most people see: a subscription and no admin key.
+    static var subscription: DashboardSnapshot { var s = full; s.billed = []; return s }
     static var firstUse: DashboardSnapshot {
         var s = full
         s.limits = []; s.limitHistory = []; s.billed = []

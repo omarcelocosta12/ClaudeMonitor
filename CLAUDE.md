@@ -26,5 +26,9 @@ Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 
   OAuth credentials: Anthropic's terms do not allow third-party apps to handle them.
 - Claude Code repeats a response over several transcript lines. Deduplicate by message id + request id.
 - Not sandboxed: the app must read `~/.claude` and run `claude`.
+- **Real values first.** The popover shows only reported or counted values: account limits (whole account, from Claude), Claude Code on this Mac
+  (counted from transcripts, always labelled as this Mac) and the API bill if there is one. Estimates live only in analytics.
+- Token figures lead with new tokens (`TokenCounts.new`). Cache reads are about 95% of the total and always shown apart.
 - The menu bar shows what is left of the tightest limit (session or week, not single-model limits); the rings show what is used.
 - No Anthropic or Claude logos. Screenshots in `docs/` use fixture data, never a real account.
+- Website: static HTML in `docs/` (no build step), served by GitHub Pages. The page drains like a limit as it scrolls; section colours are the app's alert levels. Only real renders of the app.
