@@ -3,8 +3,6 @@
 A native macOS menu bar app for Claude and Claude Code usage: what is left of your session and week, plus tokens and history.
 It never sees your login: no login token, no browser cookies, no telemetry.
 
-**[See what it does](https://omarcelocosta12.github.io/ClaudeMonitor/)**
-
 <img src="docs/popover.png" width="372" alt="Popover with session and weekly limits, and a token chart. Demo data.">
 
 *Image with demo data.*
