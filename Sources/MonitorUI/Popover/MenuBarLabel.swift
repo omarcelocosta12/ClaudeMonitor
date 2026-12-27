@@ -17,7 +17,7 @@ public struct MenuBarLabel: View {
         }
         Group {
             if items.isEmpty {
-                Image(nsImage: Self.icon(percent: model.snapshot.menuBarLimit(of: .claude)?.remainingPercent))
+                Image(nsImage: Self.mark)
             } else {
                 Image(nsImage: Self.strip(items.map { ($0.provider.symbol, $0.text) }))
             }
@@ -52,31 +52,21 @@ public struct MenuBarLabel: View {
         return image
     }
 
-    /// Template image, so macOS colors it for light, dark and tinted menu bars. The solid part of the loop is what is left.
-    static func icon(percent: Double?) -> NSImage {
-        let half: CGFloat = 5.1, radius: CGFloat = 3.5
+    /// Template image, so macOS colors it for light, dark and tinted menu bars. Always whole: amounts belong to the services' own symbols.
+    static let mark: NSImage = {
         let image = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { rect in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             context.translateBy(x: rect.midX, y: rect.midY)
             context.setLineWidth(2)
-            context.setLineCap(.round)
             context.setLineJoin(.round)
-            func loop(alpha: CGFloat) {
-                context.addPath(infinity(half: half, radius: radius))
-                context.setStrokeColor(NSColor.black.withAlphaComponent(alpha).cgColor)
-                context.strokePath()
-            }
-            loop(alpha: percent == nil ? 1 : 0.35)
-            if let percent, percent > 0 {
-                let length = 4 * (half * half - radius * radius).squareRoot() + 2 * radius * (.pi + 2 * asin(radius / half))
-                if percent < 100 { context.setLineDash(phase: 0, lengths: [length * max(0.02, percent / 100), length]) }
-                loop(alpha: 1)
-            }
+            context.addPath(infinity(half: 5.1, radius: 3.5))
+            context.setStrokeColor(NSColor.black.cgColor)
+            context.strokePath()
             return true
         }
         image.isTemplate = true
         return image
-    }
+    }()
 
     /// The app's mark: two circles joined by the lines that touch both, centred on zero. `scripts/make-icon.swift` draws the same shape.
     nonisolated static func infinity(half d: CGFloat, radius r: CGFloat) -> CGPath {
