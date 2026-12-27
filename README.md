@@ -11,7 +11,7 @@ It never sees your login: no login token, no browser cookies, no telemetry.
 
 | Light or dark, like your Mac | Colours change as a limit gets close |
 |---|---|
-| ![The Gemini tab in light mode: session 32% used, week 8%](docs/images/light.webp) | ![The popover near the limits: session 97% in red, week 84% in amber](docs/images/near-limit.webp) |
+| <img src="docs/images/light.webp" width="400" alt="The Gemini tab in light mode: session 32% used, week 8%"> | <img src="docs/images/near-limit.webp" width="400" alt="The popover near the limits: session 97% in red, week 84% in amber"> |
 
 - **In the menu bar:** what is left of the week for each service, up to three of your choice.
 - **In the popover:** a tab per service with its limits and reset times. Claude adds the model in use and today's Claude Code activity on this Mac.
