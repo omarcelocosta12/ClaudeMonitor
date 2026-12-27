@@ -16,8 +16,13 @@ public struct ElevenLabsAdapter: UsageAdapter {
         do {
             s = try await http.get("https://api.elevenlabs.io/v1/user/subscription", query: [], headers: ["xi-api-key": key], as: Subscription.self)
         } catch let f as HTTPFailure {
-            // A restricted key can be refused with either status.
-            throw f.status == 401 ? AdapterError("The key was refused, or it cannot read the user.") : f.explained(denied: "The key needs permission to read the user.")
+            // A key without the permission is refused with either status, so the reason decides.
+            let permission = "The key works, but it needs read access to User. Turn it on in ElevenLabs."
+            switch f.reason {
+            case "missing_permissions": throw AdapterError(permission)
+            case "invalid_api_key": throw AdapterError("ElevenLabs does not recognize this key. Paste it again or create a new one.")
+            default: throw f.explained(denied: permission)
+            }
         }
         // Without an allowance there is nothing to take a percentage of.
         guard s.character_limit > 0 else { return .noData("The plan does not report credits.") }

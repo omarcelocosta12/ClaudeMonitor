@@ -41,13 +41,19 @@ public struct HTTPClient: Sendable {
         catch let e as URLError {
             throw AdapterError(e.code == .notConnectedToInternet ? "No internet connection." : "The server could not be reached.")
         }
-        guard http.statusCode == 200 else { throw HTTPFailure(status: http.statusCode) }
+        guard http.statusCode == 200 else { throw HTTPFailure(status: http.statusCode, reason: HTTPFailure.reason(in: data)) }
         do { return try JSONDecoder().decode(T.self, from: data) } catch { throw AdapterError("The server replied in an unexpected format.") }
     }
 }
 
 struct HTTPFailure: Error, Equatable {
     var status: Int
+    /// The service's own code for the refusal, such as "invalid_api_key". For decisions only: never shown or stored.
+    var reason: String?
+    static func reason(in data: Data) -> String? {
+        struct Body: Decodable { struct Detail: Decodable { var status: String? }; var detail: Detail? }
+        return (try? JSONDecoder().decode(Body.self, from: data))?.detail?.status
+    }
     /// Turns a status into words. `denied` says what the credential needs.
     func explained(denied: String) -> AdapterError {
         switch status {

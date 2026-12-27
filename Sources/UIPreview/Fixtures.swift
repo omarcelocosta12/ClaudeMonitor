@@ -79,6 +79,12 @@ enum Fixtures {
         s.limits.append(c)
         return s
     }
+    static var refusedElevenLabs: DashboardSnapshot {
+        var s = services
+        s.limits.removeAll { $0.source == .elevenLabs }; s.billed.removeAll { $0.source == .elevenLabs }
+        s.statuses[.elevenLabs] = .init(state: .failed("The key works, but it needs read access to User. Turn it on in ElevenLabs."))
+        return s
+    }
     static var staleBalance: DashboardSnapshot { var s = everything; s.statuses[.openRouter] = .init(state: .failed("Key rejected")); return s }
     static var noBalance: DashboardSnapshot { var s = staleBalance; s.balances.removeAll { $0.source == .openRouter }; return s }
     /// Plans plus the paid APIs.

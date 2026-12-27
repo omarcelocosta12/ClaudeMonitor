@@ -217,6 +217,8 @@ private struct Limits: View {
             Spacer(minLength: 0)
             if state == .notConfigured, provider == .claude {
                 Button("Turn On") { Task { await model.setEnabled(.claude, true) } }.buttonStyle(PillButtonStyle(prominent: true)).disabled(model.isRefreshing)
+            } else if state.isKeyProblem {
+                Button("Check Key…") { model.settingsTab = .services; openSettings() }.buttonStyle(PillButtonStyle())
             } else {
                 Button("Try Again", action: model.refresh).buttonStyle(PillButtonStyle()).disabled(model.isRefreshing)
             }
@@ -376,7 +378,8 @@ private struct Commands: View {
     var openSettings: () -> Void
     var body: some View {
         VStack(spacing: 0) {
-            Button("Claude Analytics", action: openAnalytics).buttonStyle(MenuRowStyle(symbol: "chart.bar.xaxis"))
+            // The window is about Claude, so only its tab offers it.
+            if model.provider == .claude { Button("Claude Analytics", action: openAnalytics).buttonStyle(MenuRowStyle(symbol: "chart.bar.xaxis")) }
             if model.providers.count < Provider.allCases.count { Button("Add a Service…") { model.settingsTab = .services; openSettings() }.buttonStyle(MenuRowStyle(symbol: "plus.circle")) }
             Button("Refresh", action: model.refresh).buttonStyle(MenuRowStyle(symbol: "arrow.clockwise", key: "⌘R")).keyboardShortcut("r").disabled(model.isRefreshing)
             Separator().padding(.horizontal, -6).padding(.vertical, 6)

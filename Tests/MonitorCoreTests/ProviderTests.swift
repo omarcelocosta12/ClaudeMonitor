@@ -46,6 +46,18 @@ import Testing
             try await OpenAIAdminAdapter(secrets: FakeSecrets(values: [.openAIAdminKey: "k"]), http: server.client).collect(into: store, configuration: .init(), now: testNow)
         }
     }
+    @Test(arguments: [("invalid_api_key", 401, "recognize"), ("missing_permissions", 401, "read access"), ("missing_permissions", 403, "read access"), ("other", 401, "Key rejected")])
+    func elevenLabsSaysWhyTheKeyWasRefused(reason: String, status: Int, words: String) async throws {
+        let store = try MonitorStore(inMemory: ())
+        let http = HTTPClient { (Data(#"{"detail":{"status":"\#(reason)","message":"secret detail"}}"#.utf8), HTTPURLResponse(url: $0.url!, statusCode: status, httpVersion: nil, headerFields: nil)!) }
+        let error = await #expect(throws: AdapterError.self) {
+            _ = try await ElevenLabsAdapter(secrets: FakeSecrets(values: [.elevenLabsKey: "k"]), http: http).collect(into: store, configuration: .init(), now: testNow)
+        }
+        let message = error?.localizedDescription ?? ""
+        #expect(message.contains(words) && !message.contains("secret detail"))
+        #expect(ConnectionState.failed(message).isKeyProblem)
+        #expect(!ConnectionState.failed("No internet connection.").isKeyProblem)
+    }
     @Test func elevenLabsExtraCostIsARunningTotal() async throws {
         let store = try MonitorStore(inMemory: ()), secrets = FakeSecrets(values: [.elevenLabsKey: "k"])
         for (day, cost) in [(0.0, "2.5"), (1, "4.2"), (2, "0")] {

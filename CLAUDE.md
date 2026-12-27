@@ -39,6 +39,7 @@ Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 
 - Left out for lack of an official source an app can use: Gemini API costs, chats in the Gemini and ChatGPT apps. xAI needs a management key and a team id.
 - Renamed from ClaudeMonitor on 27 December 2026. The bundle id, data folder and Keychain service keep the old name on purpose.
 - The popover follows macOS menus: tabs, plain sections, separators, command rows, the user's accent colour for selection.
+- A service's tab shows only that service. Claude Analytics is offered only on the Claude tab.
 - Every service except Claude Code transcripts is off until the user turns it on. Turning one off deletes its data.
 - The logo is an infinity loop, violet to blue. `swift scripts/make-icon.swift out.iconset` draws it, then `iconutil -c icns`. SF Symbols may not be used as a logo, so it is drawn in code. In the menu bar it is always whole and still: the user does not want it to follow a limit.
 - No logos of the services, only SF Symbols. Screenshots in `docs/` use fixture data, never a real account.

@@ -206,6 +206,12 @@ public enum ConnectionState: Equatable, Sendable {
     case noData(String)
     case connected
     case failed(String)
+
+    /// The service refused the key, so trying again changes nothing. Every such message names the key.
+    public var isKeyProblem: Bool {
+        guard case .failed(let why) = self else { return false }
+        return why.localizedCaseInsensitiveContains("key")
+    }
 }
 
 public struct SourceStatus: Equatable, Sendable {
