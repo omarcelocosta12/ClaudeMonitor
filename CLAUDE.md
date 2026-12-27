@@ -40,6 +40,7 @@ Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 
 - Renamed from ClaudeMonitor on 27 December 2026. The bundle id, data folder and Keychain service keep the old name on purpose.
 - The popover follows macOS menus: tabs, plain sections, separators, command rows, the user's accent colour for selection.
 - Every service except Claude Code transcripts is off until the user turns it on. Turning one off deletes its data.
+- The logo is an infinity loop, violet to blue. `swift scripts/make-icon.swift out.iconset` draws it, then `iconutil -c icns`. SF Symbols may not be used as a logo, so it is drawn in code.
 - No logos of the services, only SF Symbols. Screenshots in `docs/` use fixture data, never a real account.
 - Website: static HTML in `docs/` (no build step), served by GitHub Pages. The page drains like a limit as it scrolls; section colours are the app's alert levels. Only real renders of the app.
 - The popover names the model of the latest Claude Code response, and says "last used" after ten minutes. While the window is open it rereads transcripts every 10 s, and it stops when the window closes (`onOpen`/`onClose` in `WindowFit`, because SwiftUI keeps the closed view alive); that never counts as a refresh of the limits.

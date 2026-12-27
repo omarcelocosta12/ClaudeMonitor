@@ -2,7 +2,7 @@ import AppKit
 import MonitorCore
 import SwiftUI
 
-/// Menu bar item: the symbol of each chosen service with what is left of its week, or of its balance. A plain gauge when there is nothing to show.
+/// Menu bar item: the symbol of each chosen service with what is left of its week, or of its balance. The app's infinity mark when there is nothing to show.
 public struct MenuBarLabel: View {
     @Environment(AppModel.self) private var model
     public init() {}
@@ -52,25 +52,39 @@ public struct MenuBarLabel: View {
         return image
     }
 
-    /// Template image, so macOS colors it for light, dark and tinted menu bars.
+    /// Template image, so macOS colors it for light, dark and tinted menu bars. The solid part of the loop is what is left.
     static func icon(percent: Double?) -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
-            let c = NSPoint(x: 9, y: 9), r: CGFloat = 6.4, start: CGFloat = 220, sweep: CGFloat = 260
-            func arc(_ fraction: CGFloat, alpha: CGFloat) {
-                let p = NSBezierPath()
-                p.appendArc(withCenter: c, radius: r, startAngle: start, endAngle: start - sweep * fraction, clockwise: true)
-                p.lineWidth = 2.2
-                p.lineCapStyle = .round
-                NSColor.black.withAlphaComponent(alpha).setStroke()
-                p.stroke()
+        let half: CGFloat = 5.1, radius: CGFloat = 3.5
+        let image = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.translateBy(x: rect.midX, y: rect.midY)
+            context.setLineWidth(2)
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            func loop(alpha: CGFloat) {
+                context.addPath(infinity(half: half, radius: radius))
+                context.setStrokeColor(NSColor.black.withAlphaComponent(alpha).cgColor)
+                context.strokePath()
             }
-            arc(1, alpha: percent == nil ? 1 : 0.35)
-            if let percent, percent > 0 { arc(max(0.02, min(1, percent / 100)), alpha: 1) }
-            NSColor.black.setFill()
-            NSBezierPath(ovalIn: NSRect(x: c.x - 1.6, y: c.y - 1.6, width: 3.2, height: 3.2)).fill()
+            loop(alpha: percent == nil ? 1 : 0.35)
+            if let percent, percent > 0 {
+                let length = 4 * (half * half - radius * radius).squareRoot() + 2 * radius * (.pi + 2 * asin(radius / half))
+                if percent < 100 { context.setLineDash(phase: 0, lengths: [length * max(0.02, percent / 100), length]) }
+                loop(alpha: 1)
+            }
             return true
         }
         image.isTemplate = true
         return image
+    }
+
+    /// The app's mark: two circles joined by the lines that touch both, centred on zero. `scripts/make-icon.swift` draws the same shape.
+    nonisolated static func infinity(half d: CGFloat, radius r: CGFloat) -> CGPath {
+        let a = asin(r / d), path = CGMutablePath()
+        path.move(to: .zero)
+        path.addArc(center: CGPoint(x: d, y: 0), radius: r, startAngle: .pi / 2 + a, endAngle: -.pi / 2 - a, clockwise: true)
+        path.addArc(center: CGPoint(x: -d, y: 0), radius: r, startAngle: .pi / 2 - a, endAngle: .pi * 1.5 + a, clockwise: false)
+        path.closeSubpath()
+        return path
     }
 }

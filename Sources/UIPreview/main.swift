@@ -102,6 +102,9 @@ render("settings-bright") { settingsPage(.general, Fixtures.services, bright) }
 render("settings-bright-services") { settingsPage(.services, Fixtures.services, bright) }
 let three = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.three")!)
 three.menuBarProviders = [.claude, .gemini, .elevenLabs]
+var hidden = settings; hidden.menuBarValue = .hidden
+render("menubar-hidden") { MenuBarLabel().padding(6).environment(AppModel(snapshot: Fixtures.services, settings: hidden)) }
+render("menubar-nothing") { MenuBarLabel().padding(6).environment(AppModel(snapshot: DashboardSnapshot(generatedAt: Fixtures.now), settings: hidden)) }
 render("menubar-three") { MenuBarLabel().padding(6).environment(AppModel(snapshot: Fixtures.services, settings: three)) }
 render("settings-menubar") { settingsPage(.general, Fixtures.services, three) }
 for tab in SettingsView.Tab.allCases { render("settings-\(tab.rawValue)") { settingsPage(tab, Fixtures.firstUse, settings) } }

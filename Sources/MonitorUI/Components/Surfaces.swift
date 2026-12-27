@@ -33,23 +33,6 @@ struct Hairline: View {
     var body: some View { Rectangle().fill(Theme.hairline).frame(height: 1) }
 }
 
-/// The app's own mark: an open gauge arc.
-struct AppMark: View {
-    var size: CGFloat = 26
-    var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.29, style: .continuous)
-            .fill(LinearGradient(colors: [Color(light: 0x7B4FF0, dark: 0x7B4FF0), Color(light: 0x2E7FD6, dark: 0x2E7FD6)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay {
-                Circle().trim(from: 0, to: 0.72)
-                    .stroke(.white, style: StrokeStyle(lineWidth: size * 0.115, lineCap: .round))
-                    .rotationEffect(.degrees(140)).padding(size * 0.25)
-                Circle().fill(.white).frame(width: size * 0.13)
-            }
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
-    }
-}
-
 struct IconButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { Inner(configuration: configuration) }
     private struct Inner: View {
