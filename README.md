@@ -25,6 +25,34 @@ It never sees your login: no login token, no browser cookies, no telemetry.
 
 > Independent project, not affiliated with Anthropic, OpenAI, Google, ElevenLabs or any other service named here. Their names are their trademarks.
 
+## Status
+
+*Updated on 27 December 2026.*
+
+**Working.** Checked with real accounts on an Apple silicon Mac:
+
+- Claude session and weekly limits, and the pace of the week
+- Claude Code tokens, history and model in use on this Mac
+- Estimated API value of those tokens, in euros or dollars
+- Gemini limits through Google's Antigravity
+- ElevenLabs plan credits
+
+**Work in progress.** In the app, but tested only against simulated answers so far:
+
+- ChatGPT limits through Codex
+- What OpenAI and Anthropic billed for their paid APIs, and ElevenLabs costs beyond the plan
+- Balances of OpenRouter, DeepSeek, Kimi and Runway, and DeepL characters
+- Alerts: the rules are tested, their delivery by macOS is not
+- Intel Macs: not tested yet
+
+**Coming next.** Not in this version yet:
+
+- Daily requests of the Gemini API in all your Google Cloud projects, with a read-only key
+
+**Not possible for now:** message limits of the ChatGPT and Gemini chat apps, and Gemini API costs. We found no official way for an app to read them.
+
+If you use a service in the second list, [tell us whether its numbers match](https://github.com/omarcelocosta12/InfinityMonitor/issues). Never post a key.
+
 ## Install
 
 Requires macOS 15 or later and the Xcode Command Line Tools (`xcode-select --install`). Xcode is not needed.
