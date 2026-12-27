@@ -13,13 +13,14 @@ public enum UsageSource: String, CaseIterable, Codable, Sendable {
     case claudePlan = "claude.plan"
     case claudeAdmin = "claude.admin"
     case chatGPT = "openai.codex"
+    case openAIAdmin = "openai.admin"
     case gemini = "google.antigravity"
     case elevenLabs = "elevenlabs.credits"
 
     public var scope: UsageScope {
         switch self {
         case .claudeCode, .claudePlan: .device
-        case .claudeAdmin, .chatGPT, .gemini, .elevenLabs: .api
+        case .claudeAdmin, .openAIAdmin, .chatGPT, .gemini, .elevenLabs: .api
         }
     }
 }
@@ -38,6 +39,10 @@ public enum Provider: String, CaseIterable, Codable, Sendable, Identifiable {
     /// Where the service's limits come from.
     public var limitSource: UsageSource {
         switch self { case .claude: .claudePlan; case .chatGPT: .chatGPT; case .gemini: .gemini; case .elevenLabs: .elevenLabs }
+    }
+    /// Where the bill of the paid API comes from. Nil when the service has no official report an app can read.
+    public var billSource: UsageSource? {
+        switch self { case .claude: .claudeAdmin; case .chatGPT: .openAIAdmin; case .elevenLabs: .elevenLabs; case .gemini: nil }
     }
 }
 

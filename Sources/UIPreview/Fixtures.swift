@@ -67,6 +67,21 @@ enum Fixtures {
         s.limits.append(credits)
         return s
     }
+    /// Plans plus the paid APIs.
+    static var paidAPI: DashboardSnapshot {
+        var s = services
+        s.billed = full.billed
+        s.statuses[.openAIAdmin] = ok
+        s.billed.append(.init(source: .elevenLabs, day: Days.key(now), item: "Beyond the plan", amount: 4.2, currency: "USD"))
+        for d in Days.last(20, endingAt: now, in: Days.utc) {
+            s.billed.append(.init(source: .openAIAdmin, day: d, item: "Text models", amount: 0.87, currency: "USD"))
+            s.daily.append(.init(day: d, source: .openAIAdmin, model: "gpt", tokens: .init(input: 210_000, output: 48_000), requests: 60, estimatedCost: 0, unpricedRecords: 60))
+        }
+        return s
+    }
+    /// A key and no plan, and a key that was refused.
+    static var onlyAPI: DashboardSnapshot { var s = paidAPI; s.statuses[.chatGPT] = nil; s.limits.removeAll { $0.source == .chatGPT }; return s }
+    static var refusedKey: DashboardSnapshot { var s = services; s.statuses[.openAIAdmin] = .init(state: .failed("This is not an admin key")); return s }
     static var firstUse: DashboardSnapshot {
         var s = full
         s.limits = []; s.limitHistory = []; s.billed = []

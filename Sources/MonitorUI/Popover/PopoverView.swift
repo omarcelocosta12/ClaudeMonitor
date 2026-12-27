@@ -41,13 +41,18 @@ public struct PopoverView: View {
         } else {
             let provider = model.provider
             VStack(spacing: 0) {
-                ServiceHeader(provider: provider, snapshot: model.snapshot, isRefreshing: model.isRefreshing, now: now).inset()
-                Separator()
-                Limits(provider: provider, snapshot: model.snapshot, settings: model.settings, now: now, openSettings: openSettings).inset()
+                ServiceHeader(provider: provider, hasPlan: model.hasPlan(provider), snapshot: model.snapshot, isRefreshing: model.isRefreshing, now: now).inset()
+                if model.hasPlan(provider) {
+                    Separator()
+                    Limits(provider: provider, snapshot: model.snapshot, settings: model.settings, now: now, openSettings: openSettings).inset()
+                }
                 if provider == .claude {
                     Separator()
                     Activity(snapshot: model.snapshot, period: $period).inset().zIndex(1)
-                    Billed(snapshot: model.snapshot)
+                }
+                if let source = provider.billSource, model.hasBill(provider) {
+                    Separator()
+                    Bill(source: source, snapshot: model.snapshot).inset()
                 }
             }
         }
@@ -113,6 +118,7 @@ private struct ProviderTabs: View {
 /// Says what the tab does not: the model in use, where the numbers come from, how old they are and what is left.
 private struct ServiceHeader: View {
     var provider: Provider
+    var hasPlan: Bool
     var snapshot: DashboardSnapshot
     var isRefreshing: Bool
     var now: Date
@@ -125,7 +131,7 @@ private struct ServiceHeader: View {
                         .help("The model of the latest Claude Code response on this Mac.")
                     Text(latest.inUse ? "in use" : "last used \(Format.ago(latest.at, from: now))").font(.body12).foregroundStyle(Theme.secondary)
                 } else {
-                    Text(provider.headline).font(.menuTitle)
+                    Text(hasPlan ? provider.headline : "Paid API").font(.menuTitle)
                 }
                 Spacer()
                 if let limit = snapshot.tightestLimit(of: provider) {
@@ -136,7 +142,7 @@ private struct ServiceHeader: View {
                 }
             }
             HStack {
-                Text(provider.scope)
+                Text(hasPlan ? provider.scope : "From your API organization")
                 Spacer()
                 Text(isRefreshing ? "Refreshing…" : age).monospacedDigit()
             }
@@ -147,8 +153,8 @@ private struct ServiceHeader: View {
 
     /// The age of the limits, not of the last read of the transcripts, which happens far more often.
     private var age: String {
-        let read = snapshot.currentLimits(of: provider).map(\.capturedAt).max() ?? snapshot.status(provider.limitSource).lastSuccess
-        return read.map { "Updated \(Format.ago($0, from: now))" } ?? "No limits yet"
+        let read = snapshot.currentLimits(of: provider).map(\.capturedAt).max() ?? snapshot.status(hasPlan ? provider.limitSource : provider.billSource ?? provider.limitSource).lastSuccess
+        return read.map { "Updated \(Format.ago($0, from: now))" } ?? (hasPlan ? "No limits yet" : "Not read yet")
     }
 }
 
@@ -258,22 +264,40 @@ private struct Activity: View {
     }
 }
 
-/// The bill reported by Anthropic, shown only when there is one. Estimates stay in the analytics window.
-private struct Billed: View {
+/// What the paid API cost this month, as the provider bills it. Separate from the plan, which has its own price.
+private struct Bill: View {
+    var source: UsageSource
     var snapshot: DashboardSnapshot
     var body: some View {
-        let billed = snapshot.billedTotals(from: String(Days.key(snapshot.generatedAt).prefix(8)) + "01")
-        if !billed.isEmpty {
-            Separator()
+        // Bills are kept per UTC day.
+        let today = Days.key(snapshot.generatedAt, in: Days.utc), month = String(today.prefix(8)) + "01"
+        let isExtra = source == .elevenLabs
+        let billed = snapshot.billedTotals(from: isExtra ? "" : month, source: source)
+        let tokens = snapshot.daily.filter { $0.source == source && $0.day >= month }.reduce(0) { $0 + $1.tokens.total }
+        let state = snapshot.status(source).state
+        VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
-                Text("API billed this month").font(.cardTitle)
+                Text(isExtra ? "Beyond the plan" : "Paid API this month").font(.cardTitle)
                 Spacer()
-                Text(Format.money(billed)).font(.cardTitle).monospacedDigit()
+                if !billed.isEmpty { Text(Format.money(billed)).font(.cardTitle).monospacedDigit() }
             }
-            .inset()
-            .accessibilityElement(children: .combine)
-            .help("Cost reported by the Anthropic Admin API. Does not include subscriptions.")
+            Group {
+                if case .failed(let why) = state { Label(why, systemImage: "exclamationmark.triangle.fill") }
+                else if state != .connected { Text("Reading for the first time.") }
+                else if billed.isEmpty { Text("No costs reported this month.") }
+                else {
+                    HStack {
+                        Text(isExtra ? "This billing period, on top of your plan" : "Billed apart from your plan")
+                        Spacer()
+                        if tokens > 0 { Text("\(Format.tokens(tokens)) tokens").monospacedDigit() }
+                    }
+                }
+            }
+            .font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
         }
+        .accessibilityElement(children: .combine)
+        .help(isExtra ? "Usage-based cost reported by ElevenLabs."
+              : "Cost reported by \(source == .openAIAdmin ? "OpenAI" : "Anthropic") for your API organization, per UTC day. Today may be incomplete. Tokens include cache reads.")
     }
 }
 

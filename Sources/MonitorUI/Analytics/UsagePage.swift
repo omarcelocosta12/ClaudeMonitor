@@ -276,7 +276,7 @@ private struct BilledCard: View {
     var period: Period
     var body: some View {
         let from = Days.last(period.days, endingAt: snapshot.generatedAt).first ?? ""
-        let rows = snapshot.billed.filter { $0.day >= from }
+        let rows = snapshot.billed.filter { $0.day >= from && $0.source == .claudeAdmin }
         let items = Dictionary(grouping: rows) { "\($0.item)|\($0.currency)" }.values
             .map { (item: $0[0].item, currency: $0[0].currency, amount: $0.reduce(0) { $0 + $1.amount }) }.sorted { $0.amount > $1.amount }
         Card(padding: Theme.Space.l) {
@@ -287,7 +287,7 @@ private struct BilledCard: View {
                         if !rows.isEmpty { Text("Amounts reported by Anthropic, per UTC day. Today may be incomplete.").font(.caption11).foregroundStyle(Theme.secondary) }
                     }
                     Spacer()
-                    if !rows.isEmpty { Text(Format.money(snapshot.billedTotals(from: from))).font(.figure) }
+                    if !rows.isEmpty { Text(Format.money(snapshot.billedTotals(from: from, source: .claudeAdmin))).font(.figure) }
                 }
                 if items.isEmpty { Text(message).font(.body12).foregroundStyle(Theme.tertiary) } else {
                     Hairline()

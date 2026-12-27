@@ -45,10 +45,10 @@ private struct GeneralSettings: View {
                 }))
                 if let problem { ProblemText(problem) }
             }
-            if model.providers.count > 1, settings.menuBarValue != .hidden {
+            if model.menuBarCandidates.count > 1, settings.menuBarValue != .hidden {
                 Section {
                     let shown = model.menuBarProviders
-                    ForEach(model.providers) { p in
+                    ForEach(model.menuBarCandidates) { p in
                         Toggle(isOn: Binding(get: { shown.contains(p) }, set: { model.setInMenuBar(p, $0) })) { Label(p.title, systemImage: p.symbol) }
                             .disabled(!shown.contains(p) && shown.count >= Provider.menuBarMaximum)
                     }
@@ -77,21 +77,29 @@ private struct ServiceSettings: View {
                 SourceRow(source: .claudeCode, status: model.snapshot.status(.claudeCode))
                 LimitToggle(provider: .claude, title: "Session and weekly limits", isOn: settings.claudePlanEnabled,
                             help: "Runs the /usage command of the installed Claude Code, with the account you are signed in to there. The app never sees your credentials.")
-                KeyField(secret: .anthropicAdminKey, title: "Admin API key", hint: "sk-ant-admin…",
+                KeyField(secret: .anthropicAdminKey, title: "Paid API: admin key", hint: "sk-ant-admin…",
                          help: "Reads your organization's usage and billed cost. Individual accounts do not have this kind of key.",
                          link: URL(string: "https://platform.claude.com/docs/en/manage-claude/admin-api-keys")!)
             }
             Section("ChatGPT") {
                 LimitToggle(provider: .chatGPT, title: "Codex limits", isOn: settings.chatGPTEnabled,
                             help: "Asks the installed Codex, signed in with your ChatGPT plan. OpenAI does not report limits for chats in ChatGPT itself.")
+                KeyField(secret: .openAIAdminKey, title: "Paid API: admin key", hint: "sk-admin-…",
+                         help: "Reads what OpenAI bills your API organization, and its tokens. Only organization owners can create this key. A normal API key does not work.",
+                         link: URL(string: "https://platform.openai.com/settings/organization/admin-keys")!)
             }
             Section("Gemini") {
                 LimitToggle(provider: .gemini, title: "Antigravity quota", isOn: settings.geminiEnabled,
                             help: "Runs the /usage command of Google's Antigravity CLI (agy), signed in with your Google account. It does not cover chats in the Gemini app.")
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Paid API: Google shows Gemini API costs only on its own pages, so the app cannot read them.").font(.caption11).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Link("Open AI Studio", destination: URL(string: "https://aistudio.google.com/usage")!).font(.caption11)
+                }
             }
             Section("ElevenLabs") {
                 KeyField(secret: .elevenLabsKey, title: "API key", hint: "sk_…",
-                         help: "Reads your plan's credits. Create a key that can only read the user: the app needs nothing else.",
+                         help: "Reads your plan's credits, which the API spends too, and any cost beyond them. Create a key that can only read the user: the app needs nothing else.",
                          link: URL(string: "https://elevenlabs.io/app/settings/api-keys")!)
             }
         }
@@ -224,7 +232,7 @@ private struct DataSettings: View {
                 FooterText("History holds counts, models, costs and limits. Never the text of your conversations. Keys stay in the macOS Keychain.")
             }
             Section("External connections") {
-                Text("The app contacts api.anthropic.com and api.elevenlabs.io, and only if you save a key for them. Other limits are requested by the tools you turn on: Claude Code, Codex and Antigravity. There is no telemetry.")
+                Text("The app contacts api.anthropic.com, api.openai.com and api.elevenlabs.io, and only if you save a key for them. Other limits are requested by the tools you turn on: Claude Code, Codex and Antigravity. There is no telemetry.")
                     .font(.body12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }

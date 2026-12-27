@@ -24,6 +24,36 @@ import Testing
         // Other services never move Claude's figure.
         #expect(s.tightestLimit == nil)
     }
+    @Test func openAIReportsWhatItBilled() async throws {
+        let server = FakeServer { url in
+            if url.path.hasSuffix("usage/completions") {
+                return (200, #"{"data":[{"start_time":1797638400,"results":[{"model":"gpt","input_tokens":1000,"input_cached_tokens":400,"output_tokens":50,"num_model_requests":3}]}],"has_more":false,"next_page":null}"#)
+            }
+            return (200, #"{"data":[{"start_time":1797638400,"results":[{"amount":{"value":0.06,"currency":"usd"},"line_item":"input"},{"amount":{"value":"0.04","currency":"usd"},"line_item":null}]}],"has_more":false,"next_page":null}"#)
+        }
+        let store = try MonitorStore(inMemory: ()), secrets = FakeSecrets(values: [.openAIAdminKey: "test-key"])
+        #expect(try await OpenAIAdminAdapter(secrets: secrets, http: server.client).collect(into: store, configuration: .init(), now: testNow) == .connected)
+        let s = try store.snapshot(now: testNow, statuses: [:])
+        #expect(abs((s.billedTotals(from: "2026-12-01", source: .openAIAdmin)["USD"] ?? 0) - 0.10) < 0.0001)
+        // One provider's bill never shows up in another's.
+        #expect(s.billedTotals(from: "2026-12-01", source: .claudeAdmin).isEmpty)
+        #expect(s.daily.first { $0.source == .openAIAdmin }?.tokens == .init(input: 600, cacheRead: 400, output: 50))
+        #expect(server.requests.allSatisfy { $0.url?.host() == "api.openai.com" && $0.value(forHTTPHeaderField: "Authorization") == "Bearer test-key" })
+    }
+    @Test func aNormalOpenAIKeyIsExplained() async throws {
+        let server = FakeServer { _ in (403, "{}") }, store = try MonitorStore(inMemory: ())
+        await #expect(throws: AdapterError("This is not an admin key")) {
+            try await OpenAIAdminAdapter(secrets: FakeSecrets(values: [.openAIAdminKey: "k"]), http: server.client).collect(into: store, configuration: .init(), now: testNow)
+        }
+    }
+    @Test func elevenLabsExtraCostIsARunningTotal() async throws {
+        let store = try MonitorStore(inMemory: ()), secrets = FakeSecrets(values: [.elevenLabsKey: "k"])
+        for (day, cost) in [(0.0, "2.5"), (1, "4.2"), (2, "0")] {
+            let server = FakeServer { _ in (200, #"{"character_count":100,"character_limit":100,"current_overage":{"amount":"\#(cost)","currency":"usd"}}"#) }
+            _ = try await ElevenLabsAdapter(secrets: secrets, http: server.client).collect(into: store, configuration: .init(), now: testNow + day * 86400)
+            #expect(try store.snapshot(now: testNow + day * 86400, statuses: [:]).billedTotals(from: "", source: .elevenLabs)["USD"] == (cost == "0" ? nil : Double(cost)))
+        }
+    }
     @Test func theMenuBarShowsTheWeekOfUpToThreeServices() {
         func l(_ s: UsageSource, _ w: LimitReading.Window, _ p: Double) -> LimitReading { .init(source: s, kind: "\(w)", window: w, percent: p, resetsAt: nil, capturedAt: testNow) }
         let s = DashboardSnapshot(generatedAt: testNow, limits: [l(.claudePlan, .session, 90), l(.claudePlan, .weekly, 20), l(.elevenLabs, .other("Credits"), 40)])

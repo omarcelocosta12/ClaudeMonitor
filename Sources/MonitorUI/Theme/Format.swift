@@ -69,6 +69,7 @@ extension UsageSource {
         case .claudePlan: "Claude plan limits"
         case .claudeAdmin: "Anthropic API"
         case .chatGPT: "Codex limits"
+        case .openAIAdmin: "OpenAI API"
         case .gemini: "Gemini quota"
         case .elevenLabs: "ElevenLabs credits"
         }
@@ -77,7 +78,7 @@ extension UsageSource {
 
 extension UsageSource {
     var provider: Provider {
-        switch self { case .claudeCode, .claudePlan, .claudeAdmin: .claude; case .chatGPT: .chatGPT; case .gemini: .gemini; case .elevenLabs: .elevenLabs }
+        switch self { case .claudeCode, .claudePlan, .claudeAdmin: .claude; case .chatGPT, .openAIAdmin: .chatGPT; case .gemini: .gemini; case .elevenLabs: .elevenLabs }
     }
 }
 

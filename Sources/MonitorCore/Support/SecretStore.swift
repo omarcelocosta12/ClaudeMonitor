@@ -3,6 +3,7 @@ import Security
 
 public enum Secret: String, CaseIterable, Sendable {
     case anthropicAdminKey = "anthropic-admin-key"
+    case openAIAdminKey = "openai-admin-key"
     case elevenLabsKey = "elevenlabs-key"
 }
 

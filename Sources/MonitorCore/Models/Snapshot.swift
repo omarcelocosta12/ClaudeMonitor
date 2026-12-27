@@ -92,8 +92,8 @@ public struct DashboardSnapshot: Equatable, Sendable {
     }
 
     /// Billed amounts by currency. Different currencies are never added.
-    public func billedTotals(from day: String) -> [String: Double] {
-        billed.filter { $0.day >= day }
+    public func billedTotals(from day: String, source: UsageSource? = nil) -> [String: Double] {
+        billed.filter { $0.day >= day && (source == nil || $0.source == source) }
             .reduce(into: [:]) { $0[$1.currency, default: 0] += $1.amount }
     }
 

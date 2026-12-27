@@ -25,9 +25,21 @@ public struct ElevenLabsAdapter: UsageAdapter {
             source: source, kind: "credits", window: .other("Credits"), percent: Double(s.character_count) / Double(s.character_limit) * 100,
             resetsAt: s.next_character_count_reset_unix.map { Date(timeIntervalSince1970: $0) }, capturedAt: now,
             amount: .init(used: s.character_count, total: s.character_limit))]))
+        // A running total for the billing period, so each reading replaces the one before.
+        let extra = s.current_overage.flatMap { o in o.value.map { BilledCost(source: source, day: Days.key(now, in: Days.utc), item: "Beyond the plan", amount: $0, currency: o.currency.uppercased()) } }
+        try store.replaceBilled([extra].compactMap { $0 }.filter { $0.amount > 0 }, source: source, from: "")
         return .connected
     }
 
     /// The API still says "characters" for what the product calls credits.
-    struct Subscription: Decodable { var character_count: Int, character_limit: Int, next_character_count_reset_unix: Double? }
+    struct Subscription: Decodable { var character_count: Int, character_limit: Int, next_character_count_reset_unix: Double?, current_overage: Price? }
+    struct Price: Decodable {
+        var value: Double?, currency: String
+        enum CodingKeys: CodingKey { case amount, currency }
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            currency = try c.decode(String.self, forKey: .currency)
+            value = (try? c.decode(Double.self, forKey: .amount)) ?? (try? c.decode(String.self, forKey: .amount)).flatMap(Double.init)
+        }
+    }
 }

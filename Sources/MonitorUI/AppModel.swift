@@ -45,8 +45,10 @@ public final class AppModel {
         isLive = false
     }
 
+    /// Services with a share to show. A bill has no limit to take a percentage of.
+    var menuBarCandidates: [Provider] { providers.filter(hasPlan) }
     /// The services shown in the menu bar.
-    var menuBarProviders: [Provider] { Provider.inMenuBar(chosen: settings.menuBarProviders, connected: providers) }
+    var menuBarProviders: [Provider] { Provider.inMenuBar(chosen: settings.menuBarProviders, connected: menuBarCandidates) }
     func setInMenuBar(_ provider: Provider, _ on: Bool) {
         let now = menuBarProviders.filter { $0 != provider }
         settings.menuBarProviders = on ? now + [provider] : now
@@ -57,11 +59,27 @@ public final class AppModel {
         Provider.allCases.filter {
             switch $0 {
             case .claude: true
-            case .chatGPT: settings.chatGPTEnabled || snapshot.status(.chatGPT).state != .notConfigured
-            case .gemini: settings.geminiEnabled || snapshot.status(.gemini).state != .notConfigured
-            case .elevenLabs: storedSecrets.contains(.elevenLabsKey) || snapshot.status(.elevenLabs).state != .notConfigured
+            case .chatGPT: hasPlan(.chatGPT) || hasBill(.chatGPT)
+            case .gemini: hasPlan(.gemini)
+            case .elevenLabs: hasPlan(.elevenLabs)
             }
         }
+    }
+    /// Whether the user follows the limits of a plan. Someone may use only the paid API of a service.
+    func hasPlan(_ provider: Provider) -> Bool {
+        if snapshot.status(provider.limitSource).state != .notConfigured { return true }
+        return switch provider {
+        case .claude: true
+        case .chatGPT: settings.chatGPTEnabled
+        case .gemini: settings.geminiEnabled
+        case .elevenLabs: storedSecrets.contains(.elevenLabsKey)
+        }
+    }
+    func hasBill(_ provider: Provider) -> Bool {
+        guard let source = provider.billSource else { return false }
+        // Credits cover the API too. Only what goes beyond them is billed.
+        if provider == .elevenLabs { return snapshot.billed.contains { $0.source == source } }
+        return snapshot.status(source).state != .notConfigured || storedSecrets.contains { $0.source == source }
     }
     var provider: Provider { providers.contains(settings.provider) ? settings.provider : .claude }
 
@@ -135,7 +153,7 @@ public final class AppModel {
         if let service { return service }
         let s = MonitorService(store: try MonitorStore(url: MonitorStore.defaultURL()), adapters: [
             ClaudeCodeAdapter(), ClaudePlanAdapter(), AnthropicAdminAdapter(secrets: keychain),
-            ChatGPTAdapter(), GeminiAdapter(), ElevenLabsAdapter(secrets: keychain),
+            ChatGPTAdapter(), OpenAIAdminAdapter(secrets: keychain), GeminiAdapter(), ElevenLabsAdapter(secrets: keychain),
         ])
         service = s
         return s
@@ -200,6 +218,6 @@ public final class AppModel {
 
 extension Secret {
     var source: UsageSource {
-        switch self { case .anthropicAdminKey: .claudeAdmin; case .elevenLabsKey: .elevenLabs }
+        switch self { case .anthropicAdminKey: .claudeAdmin; case .openAIAdminKey: .openAIAdmin; case .elevenLabsKey: .elevenLabs }
     }
 }

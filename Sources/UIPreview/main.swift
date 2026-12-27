@@ -54,6 +54,13 @@ for p in Provider.allCases {
     s.provider = p
     render("popover-services-\(p.rawValue)") { popover(AppModel(snapshot: Fixtures.services, settings: s)) }
 }
+let gpt = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.gpt")!)
+gpt.provider = .chatGPT
+for (name, s) in [("paid", Fixtures.paidAPI), ("only", Fixtures.onlyAPI), ("refused", Fixtures.refusedKey)] { render("popover-api-\(name)") { popover(AppModel(snapshot: s, settings: gpt)) } }
+let eleven = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.eleven")!)
+eleven.provider = .elevenLabs
+render("popover-api-eleven") { popover(AppModel(snapshot: Fixtures.paidAPI, settings: eleven)) }
+render("popover-api-claude") { popover(AppModel(snapshot: Fixtures.paidAPI, settings: settings)) }
 render("popover-critical") { popover(AppModel(snapshot: Fixtures.critical, settings: settings)) }
 render("popover-near-limit") { popover(AppModel(snapshot: Fixtures.nearLimit, settings: settings)) }
 render("popover-first-use") { popover(AppModel(snapshot: Fixtures.firstUse, settings: settings)) }
