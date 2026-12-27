@@ -3,6 +3,7 @@ import Security
 
 public enum Secret: String, CaseIterable, Sendable {
     case anthropicAdminKey = "anthropic-admin-key"
+    case elevenLabsKey = "elevenlabs-key"
 }
 
 public protocol SecretReading: Sendable {

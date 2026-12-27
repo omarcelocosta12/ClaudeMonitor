@@ -48,18 +48,31 @@ enum Fixtures {
     }
     /// Both alert levels reached, with a healthy reading. Used on the website.
     static var nearLimit: DashboardSnapshot {
-        var s = full
-        s.limits = [limit(.claudePlan, .session, 97, hours: 0.6), limit(.claudePlan, .weekly, 84, hours: 30)]
-        s.billed = []
+        var s = services
+        s.limits.removeAll { $0.source == .claudePlan }
+        s.limits += [limit(.claudePlan, .session, 97, hours: 0.6), limit(.claudePlan, .weekly, 84, hours: 30)]
         return s
     }
     /// What most people see: a subscription and no admin key.
     static var subscription: DashboardSnapshot { var s = full; s.billed = []; return s }
+    /// Every service connected.
+    static var services: DashboardSnapshot {
+        var s = subscription
+        for x in [UsageSource.chatGPT, .gemini, .elevenLabs] { s.statuses[x] = ok }
+        s.limits += [limit(.chatGPT, .session, 18, hours: 3.4), limit(.chatGPT, .weekly, 47, hours: 101),
+                     limit(.gemini, .session, 32, hours: 2.6), limit(.gemini, .weekly, 8, hours: 160),
+                     limit(.gemini, .other("Claude and GPT models · Session"), 86, hours: 1.9), limit(.gemini, .other("Claude and GPT models · Week"), 50, hours: 158)]
+        var credits = limit(.elevenLabs, .other("Credits"), 39.4, hours: 290)
+        credits.amount = .init(used: 39_412, total: 100_000)
+        s.limits.append(credits)
+        return s
+    }
     static var firstUse: DashboardSnapshot {
         var s = full
         s.limits = []; s.limitHistory = []; s.billed = []
         s.daily = s.daily.filter { $0.source == .claudeCode }
         s.statuses = [.claudeCode: ok]
+        s.contexts[0].timestamp = now.addingTimeInterval(-3 * 3600)
         return s
     }
 }

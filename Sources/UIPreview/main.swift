@@ -49,6 +49,11 @@ let settings = AppSettings(defaults: UserDefaults(suiteName: "ClaudeMonitor.prev
 
 render("popover-full") { popover(AppModel(snapshot: Fixtures.full, settings: settings)) }
 render("popover-subscription") { popover(AppModel(snapshot: Fixtures.subscription, settings: settings)) }
+for p in Provider.allCases {
+    let s = AppSettings(defaults: UserDefaults(suiteName: "ClaudeMonitor.preview.\(p.rawValue)")!)
+    s.provider = p
+    render("popover-services-\(p.rawValue)") { popover(AppModel(snapshot: Fixtures.services, settings: s)) }
+}
 render("popover-critical") { popover(AppModel(snapshot: Fixtures.critical, settings: settings)) }
 render("popover-near-limit") { popover(AppModel(snapshot: Fixtures.nearLimit, settings: settings)) }
 render("popover-first-use") { popover(AppModel(snapshot: Fixtures.firstUse, settings: settings)) }

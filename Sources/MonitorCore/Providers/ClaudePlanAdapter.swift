@@ -23,14 +23,8 @@ public struct ClaudePlanAdapter: UsageAdapter {
         guard let binary = binaries.first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }) else {
             return .noData("Claude Code is not installed on this Mac.")
         }
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let dir = FileManager.default.temporaryDirectory.appending(path: "ClaudeMonitor-cli", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        // A minimal environment: no API keys or tokens inherited from wherever the app was launched.
-        let env = ["HOME": home.path, "USER": NSUserName(), "LANG": "en_US.UTF-8", "TMPDIR": NSTemporaryDirectory(),
-                   "PATH": "\(binary.deletingLastPathComponent().path):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"]
         let output: Data
-        do { output = try await Subprocess.run(binary, Self.arguments, environment: env, directory: dir, timeout: 30) }
+        do { output = try await Subprocess.run(binary, Self.arguments, environment: Subprocess.environment(for: binary), directory: Subprocess.workingDirectory(), timeout: 30) }
         catch is Subprocess.TimedOut { throw AdapterError("Claude Code did not respond in time.") }
         catch { throw AdapterError("Claude Code could not be run.") }
         switch Self.parse(output, now: now) {

@@ -13,8 +13,8 @@ struct UsagePage: View {
         let withData = [UsageSource.claudeCode, .claudeAdmin].filter(snapshot.hasData)
         let source = chosen ?? withData.first ?? .claudeCode
         VStack(spacing: Theme.Space.l) {
-            SourceStrip(sources: UsageSource.allCases, snapshot: snapshot)
-            if !snapshot.currentLimits.isEmpty { LimitsCard(snapshot: snapshot, settings: settings) }
+            SourceStrip(sources: [.claudeCode, .claudePlan, .claudeAdmin], snapshot: snapshot)
+            if !snapshot.currentLimits(of: .claude).isEmpty { LimitsCard(snapshot: snapshot, settings: settings) }
             Card(padding: Theme.Space.l) {
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     HStack(alignment: .top) {
@@ -79,8 +79,8 @@ private struct LimitsCard: View {
     var snapshot: DashboardSnapshot
     var settings: AppSettings
     var body: some View {
-        let limits = snapshot.currentLimits, tint = Theme.violet
-        let history = snapshot.limitHistory.filter { $0.window == .session || $0.window == .weekly }
+        let limits = snapshot.currentLimits(of: .claude), tint = Theme.violet
+        let history = snapshot.limitHistory.filter { $0.source == .claudePlan && ($0.window == .session || $0.window == .weekly) }
         Card(padding: Theme.Space.l) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 VStack(alignment: .leading, spacing: 2) {

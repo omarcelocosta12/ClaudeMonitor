@@ -31,6 +31,16 @@ import Testing
         #expect(left([l(.session, 8), l(.weekly, 82, resets: -1)]) == 92)
         #expect(left([]) == nil)
     }
+    @Test func theLatestResponseNamesTheModelInUse() {
+        func s(_ readings: [(String, TimeInterval)]) -> DashboardSnapshot {
+            .init(generatedAt: testNow, contexts: readings.map { .init(source: .claudeCode, model: $0.0, tokens: 1, timestamp: testNow - $0.1) })
+        }
+        let current = s([("claude-haiku-5-5", 900), ("claude-opus-5-6", 30)]).latestModel(now: testNow)
+        #expect(current?.id == "claude-opus-5-6")
+        #expect(current?.inUse == true)
+        #expect(s([("claude-opus-5-6", 3600)]).latestModel(now: testNow)?.inUse == false)
+        #expect(s([]).latestModel(now: testNow) == nil)
+    }
     @Test func newTokensLeaveCacheReadsOut() {
         let t = TokenCounts(input: 404, cacheWrite5m: 200, cacheWrite1h: 1_000, cacheRead: 47_303_343, output: 300)
         #expect(t.new == 1_904)

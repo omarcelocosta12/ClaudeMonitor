@@ -14,6 +14,10 @@ enum LiveCheck {
             let t = rows.reduce(TokenCounts()) { $0 + $1.tokens }
             print(model, rows.reduce(0) { $0 + $1.requests }, t.input, t.cacheWrite, t.cacheRead, t.output, String(format: "%.2f", rows.reduce(0) { $0 + $1.estimatedCost }))
         }
+        // Read-only and free: the tool answers /usage without a model turn.
+        let gemini = try MonitorStore(inMemory: ())
+        print("gemini", try await GeminiAdapter().collect(into: gemini, configuration: .init(geminiEnabled: true), now: .now))
+        for l in try gemini.snapshot(now: .now, statuses: [:]).limits { print("  ", l.kind, "\(l.percent.rounded())% used", l.window) }
         print("first import \(first), next \(second), peak \(usage.ru_maxrss / 1_048_576) MB")
     }
 }

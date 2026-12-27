@@ -1,6 +1,7 @@
 import MonitorCore
 import SwiftUI
 
+/// Laid out like a macOS menu: a tab per service, plain sections between separators, then commands.
 public struct PopoverView: View {
     @Environment(AppModel.self) private var model
     @ViewState private var period: Period = .week
@@ -16,15 +17,18 @@ public struct PopoverView: View {
         TimelineView(.everyMinute) { _ in
             let now = Date.now
             VStack(spacing: 0) {
-                PopoverHeader(limit: model.headline)
-                Hairline()
-                content(now: now).padding(Theme.Space.m)
-                Hairline()
-                PopoverFooter(now: now, openAnalytics: openAnalytics, openSettings: openSettings)
+                if model.fatalError == nil, model.hasLoaded, model.providers.count > 1 {
+                    ProviderTabs(providers: model.providers, selection: model.provider, snapshot: model.snapshot, settings: model.settings) { model.settings.provider = $0 }
+                    Separator()
+                }
+                content(now: now)
+                Separator()
+                Commands(openAnalytics: openAnalytics, openSettings: openSettings)
             }
         }
         .frame(width: Theme.popoverWidth)
-        .background(Backdrop())
+        // The window brings the system's menu material. This only steadies the contrast over busy wallpapers.
+        .background(Theme.window.opacity(0.45).ignoresSafeArea())
         .foregroundStyle(Theme.text)
     }
 
@@ -35,37 +39,121 @@ public struct PopoverView: View {
         } else if !model.hasLoaded {
             FirstLoad()
         } else {
-            VStack(spacing: 10) {
-                ClaudeCard(snapshot: model.snapshot, settings: model.settings, now: now, openSettings: openSettings)
-                HistoryCard(snapshot: model.snapshot, period: $period)
-                BilledStrip(snapshot: model.snapshot)
-            }
-        }
-    }
-}
-
-private struct PopoverHeader: View {
-    /// The same limit as the menu bar, so its "left" is explained next to the rings, which show what is used.
-    var limit: LimitReading?
-    var body: some View {
-        HStack(spacing: 9) {
-            AppMark(size: 24)
-            Text("ClaudeMonitor").font(.system(size: 14, weight: .semibold))
-            Spacer()
-            if let limit {
-                HStack(spacing: 4) {
-                    Text("\(Format.percent(limit.remainingPercent)) left").fontWeight(.semibold)
-                    Text(limit.window == .session ? "this session" : "this week").foregroundStyle(Theme.secondary)
+            let provider = model.provider
+            VStack(spacing: 0) {
+                ServiceHeader(provider: provider, snapshot: model.snapshot, isRefreshing: model.isRefreshing, now: now).inset()
+                Separator()
+                Limits(provider: provider, snapshot: model.snapshot, settings: model.settings, now: now, openSettings: openSettings).inset()
+                if provider == .claude {
+                    Separator()
+                    Activity(snapshot: model.snapshot, period: $period).inset().zIndex(1)
+                    Billed(snapshot: model.snapshot)
                 }
-                .font(.body12).monospacedDigit()
-                .accessibilityElement(children: .combine)
             }
         }
-        .padding(.horizontal, 14).frame(height: 48)
     }
 }
 
-private struct ClaudeCard: View {
+private extension View {
+    func inset() -> some View { padding(.horizontal, 16).padding(.vertical, 11) }
+}
+
+private struct Separator: View {
+    var body: some View { Hairline().padding(.horizontal, 16) }
+}
+
+private struct ProviderTabs: View {
+    var providers: [Provider]
+    var selection: Provider
+    var snapshot: DashboardSnapshot
+    var settings: AppSettings
+    var select: (Provider) -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(providers) { p in
+                Tab(provider: p, limit: snapshot.tightestLimit(of: p), settings: settings, isSelected: p == selection) { select(p) }
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+    }
+
+    private struct Tab: View {
+        var provider: Provider
+        var limit: LimitReading?
+        var settings: AppSettings
+        var isSelected: Bool
+        var action: () -> Void
+        @ViewState private var hovering = false
+
+        var body: some View {
+            Button(action: action) {
+                VStack(spacing: 3) {
+                    Image(systemName: provider.symbol).font(.system(size: 14, weight: .medium)).frame(height: 17)
+                    Text(provider.title).font(.system(size: 11, weight: isSelected ? .semibold : .regular)).lineLimit(1)
+                    // The bar of the selected service is right below, in full size.
+                    MeterBar(percent: limit?.percent ?? 0, tint: tint, height: 3).opacity(isSelected ? 0 : 1).padding(.horizontal, 8)
+                }
+                .foregroundStyle(isSelected ? .white : Theme.secondary)
+                .padding(.top, 6).padding(.bottom, 5).frame(maxWidth: .infinity)
+                .background(isSelected ? Theme.selection : hovering ? Theme.control : .clear, in: .rect(cornerRadius: 7, style: .continuous))
+                .contentShape(.rect(cornerRadius: 7))
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            .accessibilityLabel(limit.map { "\(provider.title), \(Format.percent($0.percent)) used" } ?? provider.title)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        }
+        private var tint: Color {
+            Severity(percent: limit?.percent ?? 0, warn: settings.warnPercent, critical: settings.criticalPercent).tint(provider.tint)
+        }
+    }
+}
+
+/// Says what the tab does not: the model in use, where the numbers come from, how old they are and what is left.
+private struct ServiceHeader: View {
+    var provider: Provider
+    var snapshot: DashboardSnapshot
+    var isRefreshing: Bool
+    var now: Date
+
+    var body: some View {
+        VStack(spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                if provider == .claude, let latest = snapshot.latestModel(now: now) {
+                    Text(Format.model(latest.id)).font(.menuTitle).contentTransition(.opacity)
+                        .help("The model of the latest Claude Code response on this Mac.")
+                    Text(latest.inUse ? "in use" : "last used \(Format.ago(latest.at, from: now))").font(.body12).foregroundStyle(Theme.secondary)
+                } else {
+                    Text(provider.headline).font(.menuTitle)
+                }
+                Spacer()
+                if let limit = snapshot.tightestLimit(of: provider) {
+                    Text("\(Format.percent(limit.remainingPercent)) left").font(.menuTitle).monospacedDigit()
+                    if limit.window == .session || limit.window == .weekly {
+                        Text(limit.window == .session ? "this session" : "this week").font(.body12).foregroundStyle(Theme.secondary)
+                    }
+                }
+            }
+            HStack {
+                Text(provider.scope)
+                Spacer()
+                Text(isRefreshing ? "Refreshing…" : age).monospacedDigit()
+            }
+            .font(.caption11).foregroundStyle(Theme.secondary)
+        }
+        .lineLimit(1)
+    }
+
+    /// The age of the limits, not of the last read of the transcripts, which happens far more often.
+    private var age: String {
+        let read = snapshot.currentLimits(of: provider).map(\.capturedAt).max() ?? snapshot.status(provider.limitSource).lastSuccess
+        return read.map { "Updated \(Format.ago($0, from: now))" } ?? "No limits yet"
+    }
+}
+
+private struct Limits: View {
+    var provider: Provider
     var snapshot: DashboardSnapshot
     var settings: AppSettings
     var now: Date
@@ -73,95 +161,71 @@ private struct ClaudeCard: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let limits = snapshot.currentLimits
-        let session = limits.first { $0.window == .session }, week = limits.first { $0.window == .weekly }
-        let others = limits.filter { $0.window != .session && $0.window != .weekly }
-        // A single model-specific limit joins the rings; more than one becomes a list.
-        let third = others.count == 1 ? others.first : nil
-        let size: CGFloat = third == nil ? 84 : 76
-        let plan = snapshot.status(.claudePlan)
-        Card {
-            VStack(spacing: Theme.Space.m) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Your Claude account").font(.cardTitle)
-                        if !limits.isEmpty { Text("Used across every device, reported by Claude").font(.caption11).foregroundStyle(Theme.secondary) }
-                    }
-                    Spacer()
-                    // A failure is explained under the rings.
-                    if !plan.state.isFailure { StatusLine(state: plan.state) }
-                }
-                if limits.isEmpty {
-                    PlanPrompt(state: plan.state, isBusy: model.isRefreshing) {
-                        settings.claudePlanEnabled = true
-                        model.refresh()
-                    }
-                } else {
-                    HStack(spacing: 0) {
-                        ring(session, title: "Session", size: size).frame(maxWidth: .infinity)
-                        ring(week, title: "Week", size: size).frame(maxWidth: .infinity)
-                        if let third { ring(third, title: third.title, size: size).frame(maxWidth: .infinity) }
-                    }
-                    ForEach(third == nil ? others : []) { l in LimitRow(limit: l, tint: Theme.violet, severity: severity(l), now: now) }
-                    if case .failed(let why) = plan.state {
-                        Label("\(why) Values from \(Format.ago(limits.map(\.capturedAt).max() ?? now, from: now)).", systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption11).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
+        let limits = snapshot.currentLimits(of: provider).sorted { $0.order < $1.order }
+        let state = snapshot.status(provider.limitSource).state
+        VStack(alignment: .leading, spacing: 13) {
+            if limits.isEmpty { prompt(state) }
+            ForEach(limits) { LimitSection(limit: $0, tint: provider.tint, severity: .init(percent: $0.percent, warn: settings.warnPercent, critical: settings.criticalPercent), now: now) }
+            if !limits.isEmpty, case .failed(let why) = state {
+                Label("\(why) Values from \(Format.ago(limits.map(\.capturedAt).max() ?? now, from: now)).", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    private func severity(_ l: LimitReading) -> Severity { .init(percent: l.percent, warn: settings.warnPercent, critical: settings.criticalPercent) }
-
-    private func ring(_ l: LimitReading?, title: String, size: CGFloat) -> some View {
-        RingGauge(percent: l?.percent, title: title,
-                  caption: l?.resetsAt.map { (size < 80 ? "in " : "resets in ") + "\(Format.remaining(until: $0, from: now))" } ?? (l == nil ? "not reported" : "no reset time"),
-                  tint: Theme.violet, severity: l.map(severity) ?? .normal, size: size)
-        .help(l?.resetsAt.map { "Resets \(Format.dateTime($0))" } ?? "")
-    }
-}
-
-/// Shown instead of the rings until plan limits are available.
-private struct PlanPrompt: View {
-    var state: ConnectionState
-    var isBusy: Bool
-    var enable: () -> Void
-
-    var body: some View {
-        HStack(alignment: .center, spacing: Theme.Space.m) {
-            ZStack {
-                Circle().stroke(Theme.violet.opacity(0.18), lineWidth: 5)
-                Circle().trim(from: 0, to: 0.3).stroke(Theme.violet, style: .init(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
-                    .opacity(state == .notConfigured ? 1 : 0.4)
-            }
-            .frame(width: 44, height: 44).padding(2.5)
+    private func prompt(_ state: ConnectionState) -> some View {
+        HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 12, weight: .medium))
-                Text(message).font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(state == .notConfigured ? "Session and weekly limits" : state == .connected ? "Waiting for the new period" : "Limits unavailable").font(.cardTitle)
+                Text(message(state)).font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            Button(state == .notConfigured ? "Turn On" : "Try Again", action: enable)
-                .buttonStyle(PillButtonStyle(prominent: state == .notConfigured)).disabled(isBusy)
+            if state == .notConfigured, provider == .claude {
+                Button("Turn On") { Task { await model.setEnabled(.claude, true) } }.buttonStyle(PillButtonStyle(prominent: true)).disabled(model.isRefreshing)
+            } else {
+                Button("Try Again", action: model.refresh).buttonStyle(PillButtonStyle()).disabled(model.isRefreshing)
+            }
         }
     }
-    private var title: String { state == .notConfigured ? "Session and weekly limits" : "Limits unavailable" }
-    private var message: String {
+    private func message(_ state: ConnectionState) -> String {
         switch state {
-        case .notConfigured: "Asks the installed Claude Code. Uses no tokens."
+        case .notConfigured: provider == .claude ? "Asks the installed Claude Code. Uses no tokens." : "Reading for the first time."
         case .noData(let m), .failed(let m): m
         case .connected: "The last period ended. Refresh to see the new one."
         }
     }
 }
 
-private struct HistoryCard: View {
+/// One limit: name, bar, share used and reset.
+private struct LimitSection: View {
+    var limit: LimitReading
+    var tint: Color
+    var severity: Severity
+    var now: Date
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(limit.title).font(.cardTitle)
+            MeterBar(percent: limit.percent, tint: severity.tint(tint), height: 6)
+            HStack(spacing: 4) {
+                if let s = severity.symbol { Image(systemName: s).font(.system(size: 10)).foregroundStyle(severity.tint(tint)).accessibilityLabel(severity.label ?? "") }
+                Text("\(Format.percent(limit.percent)) used").foregroundStyle(Theme.text)
+                if let a = limit.amount { Text("\(Format.full(a.used)) of \(Format.full(a.total))").foregroundStyle(Theme.secondary) }
+                Spacer()
+                Text(limit.resetsAt.map { "Resets in \(Format.remaining(until: $0, from: now))" } ?? "No reset time").foregroundStyle(Theme.secondary)
+                    .help(limit.resetsAt.map { "Resets \(Format.dateTime($0))" } ?? "")
+            }
+            .font(.body12).monospacedDigit().lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct Activity: View {
     var snapshot: DashboardSnapshot
     @Binding var period: Period
     var body: some View {
         let bars = UsageBar.make(snapshot, period: period, sources: [.claudeCode])
         let total = bars.reduce(0) { $0 + $1.tokens }
-        Card {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 1) {
@@ -180,7 +244,6 @@ private struct HistoryCard: View {
                 } else {
                     UsageChart(bars: bars, tint: Theme.violet, height: 80)
                 }
-                Hairline()
                 let today = snapshot.totals([.claudeCode], days: Days.last(1, endingAt: snapshot.generatedAt))
                 let context = snapshot.contexts.first { $0.source == .claudeCode }
                 HStack(alignment: .top) {
@@ -191,59 +254,71 @@ private struct HistoryCard: View {
                         .help("Input tokens of the latest Claude Code response. The transcripts do not include the window size, so there is no percentage.")
                 }
             }
-        }
         .zIndex(1)
     }
 }
 
 /// The bill reported by Anthropic, shown only when there is one. Estimates stay in the analytics window.
-private struct BilledStrip: View {
+private struct Billed: View {
     var snapshot: DashboardSnapshot
     var body: some View {
         let billed = snapshot.billedTotals(from: String(Days.key(snapshot.generatedAt).prefix(8)) + "01")
         if !billed.isEmpty {
-            Card {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("API billed this month").font(.cardTitle)
-                    Spacer()
-                    Text(Format.money(billed)).font(.figure).monospacedDigit()
-                }
-                .accessibilityElement(children: .combine)
-                .help("Cost reported by the Anthropic Admin API. Does not include subscriptions.")
+            Separator()
+            HStack(alignment: .firstTextBaseline) {
+                Text("API billed this month").font(.cardTitle)
+                Spacer()
+                Text(Format.money(billed)).font(.cardTitle).monospacedDigit()
             }
+            .inset()
+            .accessibilityElement(children: .combine)
+            .help("Cost reported by the Anthropic Admin API. Does not include subscriptions.")
         }
     }
 }
 
-private struct PopoverFooter: View {
+private struct Commands: View {
     @Environment(AppModel.self) private var model
-    var now: Date
     var openAnalytics: () -> Void
     var openSettings: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
-        HStack(spacing: 2) {
-            Button(action: model.refresh) {
-                if model.isRefreshing { ProgressView().controlSize(.small).scaleEffect(0.8) } else { Image(systemName: "arrow.clockwise") }
-            }
-            .buttonStyle(IconButtonStyle()).disabled(model.isRefreshing)
-            .keyboardShortcut("r").help("Refresh now (⌘R)").accessibilityLabel("Refresh now")
-            Text(model.isRefreshing ? "Refreshing…" : lastUpdate).font(.caption11).foregroundStyle(Theme.secondary).monospacedDigit().padding(.leading, 2)
-            Spacer()
-            Button(action: openAnalytics) { Label("Analytics", systemImage: "chart.bar.xaxis") }
-                .buttonStyle(PillButtonStyle()).help("Open full analytics")
-            Button(action: openSettings) { Image(systemName: "gearshape") }
-                .buttonStyle(IconButtonStyle()).keyboardShortcut(",").help("Settings (⌘,)").accessibilityLabel("Settings")
-            Button { NSApplication.shared.terminate(nil) } label: { Image(systemName: "power") }
-                .buttonStyle(IconButtonStyle()).keyboardShortcut("q").help("Quit (⌘Q)").accessibilityLabel("Quit ClaudeMonitor")
+        VStack(spacing: 0) {
+            Button("Claude Analytics", action: openAnalytics).buttonStyle(MenuRowStyle(symbol: "chart.bar.xaxis"))
+            if model.providers.count == 1 { Button("Add a Service…", action: openSettings).buttonStyle(MenuRowStyle(symbol: "plus.circle")) }
+            Button("Refresh", action: model.refresh).buttonStyle(MenuRowStyle(symbol: "arrow.clockwise", key: "⌘R")).keyboardShortcut("r").disabled(model.isRefreshing)
+            Button("Settings…", action: openSettings).buttonStyle(MenuRowStyle(symbol: "gearshape", key: "⌘,")).keyboardShortcut(",")
+            Button("Quit ClaudeMonitor") { NSApplication.shared.terminate(nil) }.buttonStyle(MenuRowStyle(symbol: "power", key: "⌘Q")).keyboardShortcut("q")
         }
-        .padding(.horizontal, 8).frame(height: 44)
+        .padding(.horizontal, 6).padding(.vertical, 6)
     }
+}
 
-    private var lastUpdate: String {
-        guard let d = model.snapshot.statuses.values.compactMap(\.lastSuccess).max() else { return "No data yet" }
-        return "Updated \(Format.ago(d, from: now))"
+/// A row that highlights like a menu item.
+private struct MenuRowStyle: ButtonStyle {
+    var symbol: String
+    var key: String?
+    func makeBody(configuration: Configuration) -> some View { Inner(configuration: configuration, symbol: symbol, key: key) }
+    private struct Inner: View {
+        let configuration: Configuration
+        let symbol: String
+        let key: String?
+        @ViewState private var hovering = false
+        @Environment(\.isEnabled) private var isEnabled
+        var body: some View {
+            let lit = hovering && isEnabled
+            HStack(spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 13)).frame(width: 18).accessibilityHidden(true)
+                configuration.label.font(.system(size: 13))
+                Spacer()
+                if let key { Text(key).font(.system(size: 13)).foregroundStyle(lit ? .white : Theme.tertiary).accessibilityHidden(true) }
+            }
+            .foregroundStyle(lit ? .white : isEnabled ? Theme.text : Theme.tertiary)
+            .padding(.horizontal, 10).frame(height: 26)
+            .background(lit ? Theme.selection : .clear, in: .rect(cornerRadius: 6, style: .continuous))
+            .contentShape(.rect(cornerRadius: 6))
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .onHover { hovering = $0 }
+        }
     }
 }
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ClaudeMonitor: see what’s left of your Claude limits</title>
-<meta name="description" content="A free, open source Mac menu bar app that shows what is left of your Claude session and week. It never sees your login.">
+<meta name="description" content="A free, open source Mac menu bar app that shows what is left of your Claude, ChatGPT, Gemini and ElevenLabs limits. It never sees your login.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#22124f">
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://omarcelocosta12.github.io/ClaudeMonitor/">
 <meta property="og:title" content="Know what’s left before Claude stops">
-<meta property="og:description" content="A free, open source Mac menu bar app for your Claude session and weekly limits.">
+<meta property="og:description" content="A free, open source Mac menu bar app for your Claude, ChatGPT, Gemini and ElevenLabs limits.">
 <meta property="og:image" content="https://omarcelocosta12.github.io/ClaudeMonitor/assets/share.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="ClaudeMonitor open under the menu bar, showing 37% left this week. Demo data.">
@@ -41,21 +41,21 @@
   <div class="container hero-in">
     <div class="hero-text">
       <h1>Know what’s left before Claude stops</h1>
-      <p class="lead">A free Mac menu bar app for your session and weekly limits.</p>
+      <p class="lead">A free Mac menu bar app for your Claude, ChatGPT, Gemini and ElevenLabs limits.</p>
       <a class="button" href="#install">Install it on your Mac</a>
     </div>
-    <img class="pop drop" src="assets/popover-subscription.webp" width="1116" height="1557" fetchpriority="high"
-         alt="The app’s popover. Header: 37% left this week. Rings: session 42% used, week 63%, Fable 28%. Below, a bar chart of new tokens on this Mac.">
+    <img class="pop drop" src="assets/popover-subscription.webp" width="1116" height="1881" fetchpriority="high"
+         alt="The app’s popover, with tabs for Claude, ChatGPT, Gemini and ElevenLabs. Claude is open: Opus 5.6 in use, 37% left this week. Bars show session 42% used, week 63%, Fable 28%. Below, a chart of new tokens on this Mac.">
   </div>
 </section>
 
 <section class="login" data-from="78">
   <div class="container">
-    <h2>It asks Claude Code.<br>It never sees your login.</h2>
+    <h2>It asks the official tools.<br>It never sees your login.</h2>
     <dl class="claims">
-      <div><dt>No login token</dt><dd>Claude Code makes the request itself, with the account you’re signed in to. <a href="https://github.com/omarcelocosta12/ClaudeMonitor/blob/main/Sources/MonitorCore/Providers/ClaudePlanAdapter.swift">Read that code</a></dd></div>
+      <div><dt>No login token</dt><dd>Claude Code, Codex and Google’s Antigravity CLI make their own requests, with the accounts you’re signed in to. ElevenLabs uses an API key, kept in your Mac’s Keychain. <a href="https://github.com/omarcelocosta12/ClaudeMonitor/tree/main/Sources/MonitorCore/Providers">Read that code</a></dd></div>
       <div><dt>No browser cookies</dt><dd>The app doesn’t open your browser’s data, so it never asks for Full Disk Access.</dd></div>
-      <div><dt>No telemetry</dt><dd>It contacts one address, api.anthropic.com, and only if you add an admin key.</dd></div>
+      <div><dt>No telemetry</dt><dd>The app itself contacts only Anthropic and ElevenLabs, and only if you add a key for them.</dd></div>
     </dl>
   </div>
 </section>
@@ -64,7 +64,7 @@
   <div class="container days-in">
     <div class="days-text">
       <h2>Thirty days of Claude Code, model by model</h2>
-      <p>The percentages cover your whole account. Tokens are counted from the transcripts on this Mac, and the app says so.</p>
+      <p>The percentages cover your whole Claude account. Tokens are counted from the transcripts on this Mac, and the app says so.</p>
     </div>
     <figure>
       <img src="assets/analytics.webp" width="2200" height="1298" loading="lazy" alt="Analytics window: a chart of new tokens per day over thirty days, and a table with responses, tokens and estimated cost for Opus, Fable and Haiku.">
@@ -80,7 +80,7 @@
       <h2>At 80% used, a silent alert</h2>
       <p>Turn alerts on in Settings and choose your own levels. Each one arrives once per period.</p>
     </div>
-    <img class="pop" src="assets/popover-near-limit.webp" width="1116" height="1581" loading="lazy" alt="The popover near the limits: 3% left this session. The session ring is red at 97%, the week ring amber at 84%.">
+    <img class="pop" src="assets/popover-near-limit.webp" width="1116" height="1701" loading="lazy" alt="The popover near the limits: 3% left this session. The session bar is red at 97%, the week bar amber at 84%.">
   </div>
 </section>
 
@@ -109,6 +109,7 @@ open dist/ClaudeMonitor.app</code></pre>
         <li>macOS 15 or later</li>
         <li>Apple’s Command Line Tools: <code>xcode-select --install</code></li>
         <li>Claude Code, signed in with your Claude subscription</li>
+        <li>Optional: Codex, Antigravity CLI or an ElevenLabs key</li>
       </ul>
     </div>
   </div>
@@ -117,7 +118,7 @@ open dist/ClaudeMonitor.app</code></pre>
 
 <footer>
   <div class="container foot">
-    <p>An independent project, not affiliated with Anthropic. Claude is a trademark of Anthropic. Every screenshot shows demo data.</p>
+    <p>An independent project, not affiliated with Anthropic, OpenAI, Google or ElevenLabs. Their names are their trademarks. Every screenshot shows demo data.</p>
     <ul>
       <li><a href="https://github.com/omarcelocosta12/ClaudeMonitor/blob/main/LICENSE">MIT license</a></li>
       <li><a href="https://github.com/omarcelocosta12/ClaudeMonitor/blob/main/SECURITY.md">Security</a></li>

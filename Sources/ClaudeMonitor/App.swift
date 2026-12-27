@@ -50,5 +50,6 @@ private struct PopoverRoot: View {
         })
         .preferredColorScheme(model.settings.appearance.scheme)
         .onAppear(perform: model.refreshIfStale)
+        .task { await model.followClaudeCode() }
     }
 }

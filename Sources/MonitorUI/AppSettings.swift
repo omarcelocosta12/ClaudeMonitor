@@ -28,6 +28,12 @@ public final class AppSettings {
     public var refreshMinutes: Int { didSet { defaults.set(refreshMinutes, forKey: "refreshMinutes") } }
     public var menuBarValue: MenuBarValue { didSet { defaults.set(menuBarValue.rawValue, forKey: "menuBarValue") } }
     public var claudePlanEnabled: Bool { didSet { defaults.set(claudePlanEnabled, forKey: "claudePlanEnabled") } }
+    public var chatGPTEnabled: Bool { didSet { defaults.set(chatGPTEnabled, forKey: "chatGPTEnabled") } }
+    public var geminiEnabled: Bool { didSet { defaults.set(geminiEnabled, forKey: "geminiEnabled") } }
+    /// The open tab.
+    public var provider: Provider { didSet { defaults.set(provider.rawValue, forKey: "provider") } }
+    /// The service whose tightest limit the menu bar follows.
+    public var menuBarProvider: Provider { didSet { defaults.set(menuBarProvider.rawValue, forKey: "menuBarProvider") } }
     public var notificationsEnabled: Bool { didSet { defaults.set(notificationsEnabled, forKey: "notificationsEnabled") } }
     public var warnPercent: Double { didSet { defaults.set(warnPercent, forKey: "warnPercent") } }
     public var criticalPercent: Double { didSet { defaults.set(criticalPercent, forKey: "criticalPercent") } }
@@ -41,6 +47,10 @@ public final class AppSettings {
         // `showsPercent` is the older on/off preference.
         menuBarValue = defaults.string(forKey: "menuBarValue").flatMap(MenuBarValue.init) ?? (defaults.object(forKey: "showsPercent") as? Bool == false ? .hidden : .remaining)
         claudePlanEnabled = defaults.bool(forKey: "claudePlanEnabled")
+        chatGPTEnabled = defaults.bool(forKey: "chatGPTEnabled")
+        geminiEnabled = defaults.bool(forKey: "geminiEnabled")
+        provider = defaults.string(forKey: "provider").flatMap(Provider.init) ?? .claude
+        menuBarProvider = defaults.string(forKey: "menuBarProvider").flatMap(Provider.init) ?? .claude
         notificationsEnabled = defaults.bool(forKey: "notificationsEnabled")
         warnPercent = defaults.object(forKey: "warnPercent") as? Double ?? 80
         criticalPercent = defaults.object(forKey: "criticalPercent") as? Double ?? 95

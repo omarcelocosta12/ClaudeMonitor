@@ -20,6 +20,8 @@ public final class AppModel {
     @ObservationIgnored private var service: MonitorService?
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
+    /// Last refresh of every source. Following Claude Code does not count, or old limits would look new.
+    @ObservationIgnored private var lastRefresh = Date.distantPast
     @ObservationIgnored private let keychain = KeychainStore()
     @ObservationIgnored private let notifier = Notifier()
 
@@ -44,7 +46,24 @@ public final class AppModel {
     }
 
     /// The limit shown in the menu bar.
-    public var headline: LimitReading? { snapshot.tightestLimit }
+    public var headline: LimitReading? { snapshot.tightestLimit(of: providers.contains(settings.menuBarProvider) ? settings.menuBarProvider : .claude) }
+
+    /// Services with a tab: Claude always, the others once the user connects them.
+    var providers: [Provider] {
+        Provider.allCases.filter {
+            switch $0 {
+            case .claude: true
+            case .chatGPT: settings.chatGPTEnabled || snapshot.status(.chatGPT).state != .notConfigured
+            case .gemini: settings.geminiEnabled || snapshot.status(.gemini).state != .notConfigured
+            case .elevenLabs: storedSecrets.contains(.elevenLabsKey) || snapshot.status(.elevenLabs).state != .notConfigured
+            }
+        }
+    }
+    var provider: Provider { providers.contains(settings.provider) ? settings.provider : .claude }
+
+    private var configuration: MonitorConfiguration {
+        .init(claudePlanEnabled: settings.claudePlanEnabled, chatGPTEnabled: settings.chatGPTEnabled, geminiEnabled: settings.geminiEnabled, retentionDays: settings.retentionDays)
+    }
 
     // MARK: Refreshing
 
@@ -67,9 +86,22 @@ public final class AppModel {
 
     public func refresh() { Task { await run(force: true) } }
 
+    /// Follows Claude Code while the popover is open, so the model and tokens are current. Reads only what changed in the
+    /// transcripts: no network, no `claude` process. It stops when the popover closes, or after ten minutes.
+    public func followClaudeCode() async {
+        guard isLive else { return }
+        for _ in 0..<60 {
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            guard hasLoaded, !isRefreshing, let service else { continue }
+            let fresh = try? await service.refresh(configuration, force: false, only: .claudeCode)
+            if let fresh, !isRefreshing, !Task.isCancelled { snapshot = fresh }
+        }
+    }
+
     /// Called when the popover opens, so what it shows is at most a minute old.
     public func refreshIfStale() {
-        guard isLive, hasLoaded, Date.now.timeIntervalSince(snapshot.generatedAt) > 60 else { return }
+        guard isLive, hasLoaded, Date.now.timeIntervalSince(lastRefresh) > 60 else { return }
         Task { await run(force: false) }
     }
 
@@ -83,8 +115,9 @@ public final class AppModel {
             do {
                 let service = try openService()
                 if !hasLoaded, let cached = try? await service.snapshot(), !cached.daily.isEmpty { snapshot = cached; hasLoaded = true }
-                snapshot = try await service.refresh(.init(claudePlanEnabled: settings.claudePlanEnabled, retentionDays: settings.retentionDays), force: force)
+                snapshot = try await service.refresh(configuration, force: force)
                 hasLoaded = true
+                lastRefresh = .now
                 fatalError = nil
                 await notifier.process(snapshot, settings: settings)
             } catch {
@@ -98,6 +131,7 @@ public final class AppModel {
         if let service { return service }
         let s = MonitorService(store: try MonitorStore(url: MonitorStore.defaultURL()), adapters: [
             ClaudeCodeAdapter(), ClaudePlanAdapter(), AnthropicAdminAdapter(secrets: keychain),
+            ChatGPTAdapter(), GeminiAdapter(), ElevenLabsAdapter(secrets: keychain),
         ])
         service = s
         return s
@@ -129,9 +163,15 @@ public final class AppModel {
         } catch { return error.localizedDescription }
     }
 
-    func setPlanEnabled(_ on: Bool) async {
-        settings.claudePlanEnabled = on
-        if !on, isLive { try? await openService().forget(.claudePlan) }
+    /// Turns a service's limits on or off. Turning one off deletes what it had stored. ElevenLabs is on while it has a key.
+    func setEnabled(_ provider: Provider, _ on: Bool) async {
+        switch provider {
+        case .claude: settings.claudePlanEnabled = on
+        case .chatGPT: settings.chatGPTEnabled = on
+        case .gemini: settings.geminiEnabled = on
+        case .elevenLabs: return
+        }
+        if !on, isLive { try? await openService().forget(provider.limitSource) }
         refresh()
     }
 
@@ -156,6 +196,6 @@ public final class AppModel {
 
 extension Secret {
     var source: UsageSource {
-        switch self { case .anthropicAdminKey: .claudeAdmin }
+        switch self { case .anthropicAdminKey: .claudeAdmin; case .elevenLabsKey: .elevenLabs }
     }
 }

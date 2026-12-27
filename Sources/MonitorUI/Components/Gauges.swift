@@ -58,16 +58,17 @@ struct RingGauge: View {
 struct MeterBar: View {
     var percent: Double
     var tint: Color
+    var height: CGFloat = 5
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         GeometryReader { g in
-            Capsule().fill(tint.opacity(0.18))
+            Capsule().fill(Theme.track)
                 .overlay(alignment: .leading) {
-                    Capsule().fill(tint).frame(width: max(5, g.size.width * min(1, percent / 100)))
+                    Capsule().fill(tint).frame(width: percent <= 0 ? 0 : max(height, g.size.width * min(1, percent / 100)))
                         .animation(reduceMotion ? nil : .smooth(duration: 0.5), value: percent)
                 }
         }
-        .frame(height: 5)
+        .frame(height: height)
     }
 }
 

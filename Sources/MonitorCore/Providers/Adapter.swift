@@ -2,9 +2,11 @@ import Foundation
 
 public struct MonitorConfiguration: Sendable, Equatable {
     public var claudePlanEnabled: Bool
+    public var chatGPTEnabled: Bool
+    public var geminiEnabled: Bool
     public var retentionDays: Int
-    public init(claudePlanEnabled: Bool = false, retentionDays: Int = 365) {
-        self.claudePlanEnabled = claudePlanEnabled; self.retentionDays = retentionDays
+    public init(claudePlanEnabled: Bool = false, chatGPTEnabled: Bool = false, geminiEnabled: Bool = false, retentionDays: Int = 365) {
+        self.claudePlanEnabled = claudePlanEnabled; self.chatGPTEnabled = chatGPTEnabled; self.geminiEnabled = geminiEnabled; self.retentionDays = retentionDays
     }
 }
 

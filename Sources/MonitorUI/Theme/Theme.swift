@@ -27,6 +27,9 @@ enum Theme {
     static let hairline = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.09, darkAlpha: 0.085)
     static let edgeTop = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.9, darkAlpha: 0.14)
     static let edgeBottom = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.045)
+    static let track = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.11, darkAlpha: 0.14)
+    /// The user's own accent color, as macOS menus use it.
+    static let selection = Color(nsColor: .selectedContentBackgroundColor)
     static let grid = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.07)
 
     // Text. All pass 4.5:1 on the card surface.
@@ -73,6 +76,7 @@ enum Severity {
 }
 
 extension Font {
+    static let menuTitle = Font.system(size: 14, weight: .semibold)
     static let cardTitle = Font.system(size: 13, weight: .semibold)
     static let body12 = Font.system(size: 12)
     static let caption11 = Font.system(size: 11)

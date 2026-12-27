@@ -1,5 +1,6 @@
 import Foundation
 import MonitorCore
+import SwiftUI
 
 enum Format {
     static let locale = Locale(identifier: "en_GB")
@@ -67,6 +68,38 @@ extension UsageSource {
         case .claudeCode: "Claude Code on this Mac"
         case .claudePlan: "Claude plan limits"
         case .claudeAdmin: "Anthropic API"
+        case .chatGPT: "Codex limits"
+        case .gemini: "Gemini quota"
+        case .elevenLabs: "ElevenLabs credits"
+        }
+    }
+}
+
+extension UsageSource {
+    var provider: Provider {
+        switch self { case .claudeCode, .claudePlan, .claudeAdmin: .claude; case .chatGPT: .chatGPT; case .gemini: .gemini; case .elevenLabs: .elevenLabs }
+    }
+}
+
+extension Provider {
+    var title: String { switch self { case .claude: "Claude"; case .chatGPT: "ChatGPT"; case .gemini: "Gemini"; case .elevenLabs: "ElevenLabs" } }
+    /// Neutral symbols: the services' logos are their own.
+    var symbol: String { switch self { case .claude: "asterisk"; case .chatGPT: "circle.hexagongrid"; case .gemini: "sparkle"; case .elevenLabs: "waveform" } }
+    var tint: Color {
+        switch self {
+        case .claude: Theme.violet
+        case .chatGPT: Color(light: 0x0B8468, dark: 0x2FBF9A)
+        case .gemini: Theme.blue
+        case .elevenLabs: Color(light: 0x5A5A66, dark: 0xC9C9D4)
+        }
+    }
+    var headline: String { switch self { case .claude: "Your Claude account"; case .chatGPT: "Codex limits"; case .gemini: "Antigravity quota"; case .elevenLabs: "Plan credits" } }
+    var scope: String {
+        switch self {
+        case .claude: "Account limits, across every device"
+        case .chatGPT: "From your ChatGPT plan"
+        case .gemini: "From your Google account"
+        case .elevenLabs: "From your ElevenLabs account"
         }
     }
 }
@@ -79,6 +112,8 @@ extension Period {
 }
 
 extension LimitReading {
+    /// Session, week, then the rest by name.
+    var order: String { switch window { case .session: "0"; case .weekly: "1"; case .weeklyScoped(let s): "2\(s ?? "")"; case .other(let n): "3\(n)" } }
     var title: String {
         switch window {
         case .session: "Session"

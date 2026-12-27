@@ -4,14 +4,14 @@ import SwiftUI
 
 public struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    public enum Tab: String, CaseIterable, Sendable { case general, claude, alerts, data }
+    public enum Tab: String, CaseIterable, Sendable { case general, services, alerts, data }
     @ViewState private var tab: Tab
-    public init(tab: Tab = .claude) { _tab = ViewState(initialValue: tab) }
+    public init(tab: Tab = .services) { _tab = ViewState(initialValue: tab) }
 
     public var body: some View {
         TabView(selection: $tab) {
             GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag(Tab.general)
-            ClaudeSettings().tabItem { Label("Claude", systemImage: "gauge.with.dots.needle.33percent") }.tag(Tab.claude)
+            ServiceSettings().tabItem { Label("Services", systemImage: "gauge.with.dots.needle.33percent") }.tag(Tab.services)
             AlertSettings().tabItem { Label("Notifications", systemImage: "bell") }.tag(Tab.alerts)
             DataSettings().tabItem { Label("Data", systemImage: "internaldrive") }.tag(Tab.data)
         }
@@ -37,6 +37,9 @@ private struct GeneralSettings: View {
                 Picker("Appearance", selection: $settings.appearance) { ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0) } }
                 VStack(alignment: .leading, spacing: 4) {
                     Picker("Menu bar percentage", selection: $settings.menuBarValue) { ForEach(MenuBarValue.allCases) { Text($0.title).tag($0) } }
+                    if model.providers.count > 1 {
+                        Picker("Menu bar service", selection: $settings.menuBarProvider) { ForEach(model.providers) { Text($0.title).tag($0) } }
+                    }
                     Text("Follows the tightest limit, session or week.").font(.caption11).foregroundStyle(.secondary)
                 }
                 Toggle("Open at login", isOn: Binding(get: { atLogin }, set: { on in
@@ -59,25 +62,49 @@ private struct GeneralSettings: View {
     }
 }
 
-private struct ClaudeSettings: View {
+private struct ServiceSettings: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        let s = model.snapshot
+        let settings = model.settings
         Form {
-            Section {
-                SourceRow(source: .claudeCode, status: s.status(.claudeCode))
-                VStack(alignment: .leading, spacing: 4) {
-                    Toggle("Session and weekly limits", isOn: Binding(get: { model.settings.claudePlanEnabled }, set: { on in Task { await model.setPlanEnabled(on) } }))
-                    Text("Runs the /usage command of the installed Claude Code, with the account you are signed in to there. The app never sees your credentials.")
-                        .font(.caption11).foregroundStyle(.secondary)
-                    if model.settings.claudePlanEnabled { StatusLine(state: s.status(.claudePlan).state) }
-                }
+            Section("Claude") {
+                SourceRow(source: .claudeCode, status: model.snapshot.status(.claudeCode))
+                LimitToggle(provider: .claude, title: "Session and weekly limits", isOn: settings.claudePlanEnabled,
+                            help: "Runs the /usage command of the installed Claude Code, with the account you are signed in to there. The app never sees your credentials.")
                 KeyField(secret: .anthropicAdminKey, title: "Admin API key", hint: "sk-ant-admin…",
                          help: "Reads your organization's usage and billed cost. Individual accounts do not have this kind of key.",
                          link: URL(string: "https://platform.claude.com/docs/en/manage-claude/admin-api-keys")!)
             }
+            Section("ChatGPT") {
+                LimitToggle(provider: .chatGPT, title: "Codex limits", isOn: settings.chatGPTEnabled,
+                            help: "Asks the installed Codex, signed in with your ChatGPT plan. OpenAI does not report limits for chats in ChatGPT itself.")
+            }
+            Section("Gemini") {
+                LimitToggle(provider: .gemini, title: "Antigravity quota", isOn: settings.geminiEnabled,
+                            help: "Runs the /usage command of Google's Antigravity CLI (agy), signed in with your Google account. It does not cover chats in the Gemini app.")
+            }
+            Section("ElevenLabs") {
+                KeyField(secret: .elevenLabsKey, title: "API key", hint: "sk_…",
+                         help: "Reads your plan's credits. Create a key that can only read the user: the app needs nothing else.",
+                         link: URL(string: "https://elevenlabs.io/app/settings/api-keys")!)
+            }
         }
         .formStyle(.grouped)
+    }
+}
+
+private struct LimitToggle: View {
+    var provider: Provider
+    var title: String
+    var isOn: Bool
+    var help: String
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(title, isOn: Binding(get: { isOn }, set: { on in Task { await model.setEnabled(provider, on) } }))
+            Text(help).font(.caption11).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if isOn { StatusLine(state: model.snapshot.status(provider.limitSource).state) }
+        }
     }
 }
 
@@ -191,7 +218,7 @@ private struct DataSettings: View {
                 FooterText("History holds counts, models, costs and limits. Never the text of your conversations. Keys stay in the macOS Keychain.")
             }
             Section("External connections") {
-                Text("The app only contacts api.anthropic.com, and only if you save a key. Plan limits are requested by Claude Code. There is no telemetry.")
+                Text("The app contacts api.anthropic.com and api.elevenlabs.io, and only if you save a key for them. Other limits are requested by the tools you turn on: Claude Code, Codex and Antigravity. There is no telemetry.")
                     .font(.body12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }

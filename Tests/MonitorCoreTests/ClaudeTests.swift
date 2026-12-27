@@ -182,6 +182,18 @@ import Testing
         #expect(s.status(.claudeAdmin).state == .failed("x"))
         #expect(s.status(.claudeCode) == .init(state: .connected, lastSuccess: testNow))
     }
+    @Test func followingOneSourceLeavesTheOthersAlone() async throws {
+        struct Counting: UsageAdapter {
+            let source = UsageSource.claudePlan, minimumInterval: TimeInterval = 0
+            func collect(into: MonitorStore, configuration: MonitorConfiguration, now: Date) async throws -> ConnectionState { throw AdapterError("must not run") }
+        }
+        let dir = try TempDir()
+        try dir.write("a.jsonl", claudeLine())
+        let service = MonitorService(store: try MonitorStore(inMemory: ()), adapters: [Counting(), ClaudeCodeAdapter(roots: [dir.url])])
+        let s = try await service.refresh(config, force: false, only: .claudeCode, now: testNow)
+        #expect(s.status(.claudePlan).state == .notConfigured)
+        #expect(s.latestModel(now: testNow) != nil)
+    }
     @Test func dayKeysCrossDaylightSaving() {
         let lisbon = TimeZone(identifier: "Europe/Lisbon")!
         #expect(Days.last(3, endingAt: ISO8601.parse("2026-10-26T00:30:00Z")!, in: lisbon) == ["2026-10-24", "2026-10-25", "2026-10-26"])

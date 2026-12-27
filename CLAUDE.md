@@ -1,6 +1,7 @@
 # ClaudeMonitor
 
-Native macOS menu bar app that shows Claude and Claude Code usage. Claude only, by decision (2026-12-26): no other providers.
+Native macOS menu bar app that shows Claude, ChatGPT (Codex), Gemini (Antigravity) and ElevenLabs limits, plus Claude Code usage.
+Other services came back by decision on 27 December 2026, only through official sources: no cookies, no login tokens, no private endpoints.
 Audience: Claude Code users, through a public GitHub repository.
 
 ## Stack
@@ -29,6 +30,9 @@ Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 
 - **Real values first.** The popover shows only reported or counted values: account limits (whole account, from Claude), Claude Code on this Mac
   (counted from transcripts, always labelled as this Mac) and the API bill if there is one. Estimates live only in analytics.
 - Token figures lead with new tokens (`TokenCounts.new`). Cache reads are about 95% of the total and always shown apart.
-- The menu bar shows what is left of the tightest limit (session or week, not single-model limits); the rings show what is used.
-- No Anthropic or Claude logos. Screenshots in `docs/` use fixture data, never a real account.
+- The menu bar shows what is left of the tightest limit (session or week, not single-model limits); the bars show what is used. It follows one service, Claude unless the user picks another.
+- The popover follows macOS menus: tabs, plain sections, separators, command rows, the user's accent colour for selection.
+- Every service except Claude Code transcripts is off until the user turns it on. Turning one off deletes its data.
+- No logos of the services, only SF Symbols. Screenshots in `docs/` use fixture data, never a real account.
 - Website: static HTML in `docs/` (no build step), served by GitHub Pages. The page drains like a limit as it scrolls; section colours are the app's alert levels. Only real renders of the app.
+- The popover names the model of the latest Claude Code response, and says "last used" after ten minutes. While open it rereads transcripts every 10 s; that never counts as a refresh of the limits.

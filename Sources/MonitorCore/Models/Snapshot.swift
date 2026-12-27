@@ -97,11 +97,23 @@ public struct DashboardSnapshot: Equatable, Sendable {
             .reduce(into: [:]) { $0[$1.currency, default: 0] += $1.amount }
     }
 
+    /// The latest Claude Code response on this Mac: which model gave it, and whether it is recent enough to call it in use.
+    public func latestModel(now: Date) -> (id: String, at: Date, inUse: Bool)? {
+        contexts.filter { $0.source == .claudeCode }.max { $0.timestamp < $1.timestamp }
+            .map { ($0.model, $0.timestamp, now.timeIntervalSince($0.timestamp) < 600) }
+    }
+
     /// The limit that will stop the user first: session or week, whichever has less left.
     /// Limits for a single model are left out, because the other models keep working.
-    public var tightestLimit: LimitReading? {
-        currentLimits.filter { $0.window == .session || $0.window == .weekly }.max { $0.percent < $1.percent }
+    public var tightestLimit: LimitReading? { tightestLimit(of: .claude) }
+
+    /// Services without a session or week, such as ElevenLabs, use whatever limit they have.
+    public func tightestLimit(of provider: Provider) -> LimitReading? {
+        let all = currentLimits(of: provider), main = all.filter { $0.window == .session || $0.window == .weekly }
+        return (main.isEmpty ? all : main).max { $0.percent < $1.percent }
     }
+
+    public func currentLimits(of provider: Provider) -> [LimitReading] { currentLimits.filter { $0.source == provider.limitSource } }
 
     public var currentLimits: [LimitReading] { limits.filter { !$0.isExpired(at: generatedAt) } }
 

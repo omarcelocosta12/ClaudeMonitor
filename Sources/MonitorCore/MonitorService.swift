@@ -18,9 +18,10 @@ public actor MonitorService {
     public func snapshot(now: Date = .now) throws -> DashboardSnapshot { try store.snapshot(now: now, statuses: statuses) }
 
     /// `force` skips the per-source minimum interval, for manual refreshes and changed settings.
-    public func refresh(_ configuration: MonitorConfiguration, force: Bool, now: Date = .now) async throws -> DashboardSnapshot {
+    /// `only` limits the work to one source, for cheap updates while the popover is open.
+    public func refresh(_ configuration: MonitorConfiguration, force: Bool, only: UsageSource? = nil, now: Date = .now) async throws -> DashboardSnapshot {
         let store = store
-        let due = adapters.filter { a in force || lastRun[a.source].map { now.timeIntervalSince($0) >= a.minimumInterval } ?? true }
+        let due = adapters.filter { a in if let only { return a.source == only }; return force || lastRun[a.source].map { now.timeIntervalSince($0) >= a.minimumInterval } ?? true }
         for a in due { lastRun[a.source] = now }
         await withTaskGroup(of: (UsageSource, ConnectionState).self) { group in
             for a in due {

@@ -59,6 +59,9 @@ public final class MonitorStore: Sendable {
                 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
                 """)
         }
+        m.registerMigration("v2 amounts") { db in
+            try db.execute(sql: "ALTER TABLE limits ADD COLUMN used INTEGER; ALTER TABLE limits ADD COLUMN total INTEGER;")
+        }
         return m
     }
 
@@ -84,8 +87,8 @@ public final class MonitorStore: Sendable {
             }
             for l in batch.limits {
                 let (type, name) = l.window.stored
-                try db.execute(sql: "INSERT OR REPLACE INTO limits VALUES (?,?,?,?,?,?,?)",
-                               arguments: [l.source.rawValue, l.kind, l.capturedAt.timeIntervalSince1970, type, name, l.percent, l.resetsAt?.timeIntervalSince1970])
+                try db.execute(sql: "INSERT OR REPLACE INTO limits VALUES (?,?,?,?,?,?,?,?,?)",
+                               arguments: [l.source.rawValue, l.kind, l.capturedAt.timeIntervalSince1970, type, name, l.percent, l.resetsAt?.timeIntervalSince1970, l.amount?.used, l.amount?.total])
             }
             for c in cursors {
                 try db.execute(sql: "INSERT OR REPLACE INTO cursor VALUES (?,?,?,?,?)",
@@ -222,9 +225,10 @@ public final class MonitorStore: Sendable {
 
     private static func limit(_ r: Row) -> LimitReading? {
         guard let source = UsageSource(rawValue: r["source"]) else { return nil }
-        let resets: Double? = r["resets"]
+        let resets: Double? = r["resets"], used: Int? = r["used"], total: Int? = r["total"]
         return LimitReading(source: source, kind: r["kind"], window: .init(type: r["type"], name: r["name"]), percent: r["percent"],
-                            resetsAt: resets.map(Date.init(timeIntervalSince1970:)), capturedAt: Date(timeIntervalSince1970: r["captured"]))
+                            resetsAt: resets.map(Date.init(timeIntervalSince1970:)), capturedAt: Date(timeIntervalSince1970: r["captured"]),
+                            amount: used.flatMap { u in total.map { .init(used: u, total: $0) } })
     }
 }
 

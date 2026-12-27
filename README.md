@@ -1,15 +1,27 @@
 # ClaudeMonitor
 
-A native macOS menu bar app for Claude and Claude Code usage: what is left of your session and week, plus tokens and history.
+A native macOS menu bar app that shows what is left of your Claude, ChatGPT (Codex), Gemini and ElevenLabs limits, plus Claude Code tokens and history.
 It never sees your login: no login token, no browser cookies, no telemetry.
 
 **[See what it does](https://omarcelocosta12.github.io/ClaudeMonitor/)**
 
-<img src="docs/popover.png" width="372" alt="Popover with session and weekly limits, and a token chart. Demo data.">
+![ClaudeMonitor open, showing 37% left this week, with the headline "Know what's left before Claude stops"](docs/images/overview.webp)
 
-*Image with demo data.*
+| Light or dark, like your Mac | Colours change as a limit gets close |
+|---|---|
+| ![The Gemini tab in light mode: session 32% used, week 8%](docs/images/light.webp) | ![The popover near the limits: session 97% in red, week 84% in amber](docs/images/near-limit.webp) |
 
-> Independent project, not affiliated with Anthropic. "Claude" is a trademark of Anthropic.
+- **In the menu bar:** what is left of your session or week, whichever runs out first.
+- **In the popover:** a tab per service with its limits and reset times. Claude adds the model in use and today's Claude Code activity on this Mac.
+- **Alerts:** optional, at the levels you choose.
+
+### Analytics
+
+![The analytics window: limit history, new tokens per day for thirty days and a table by model](docs/images/analytics.webp)
+
+*Real screens of the app, with demo data.*
+
+> Independent project, not affiliated with Anthropic, OpenAI, Google or ElevenLabs. Their names are their trademarks.
 
 ## Install
 
@@ -33,18 +45,36 @@ claude auth login
 
 Then click **Turn On** in the popover. Everything else works without this.
 
+### Other services
+
+All of them are off until you turn them on in **Settings > Services**.
+
+| Service | What you need | What it covers |
+|---|---|---|
+| ChatGPT | [Codex](https://developers.openai.com/codex) installed and signed in with ChatGPT | Codex limits of your plan. OpenAI does not report limits for chats in ChatGPT |
+| Gemini | Google's [Antigravity CLI](https://antigravity.google/docs/cli/commands/usage) (`agy`) installed and signed in | Antigravity quota of your Google account. Not chats in the Gemini app |
+| ElevenLabs | An API key that can read the user | Credits of your plan |
+
+The ChatGPT source follows OpenAI's published protocol and is tested against a simulated Codex, not yet against a real account.
+If it fails for you, please [open an issue](https://github.com/omarcelocosta12/ClaudeMonitor/issues).
+
 ## Where the numbers come from
 
 | Data | Covers | Source | What it needs |
 |---|---|---|---|
 | Claude Code tokens and responses | This Mac only | `~/.claude/projects` | Nothing |
 | Session and week, percent used | Your whole account | `claude -p /usage` from the installed Claude Code | Turning it on in the app and being signed in to Claude Code |
+| Codex limits | Your ChatGPT plan | `codex app-server`, `account/rateLimits/read` | Turning it on |
+| Gemini quota | Your Google account | `agy -p /usage` | Turning it on |
+| ElevenLabs credits | Your ElevenLabs account | `GET /v1/user/subscription` | An API key |
 | Anthropic usage and billed cost | Your API organization | Usage and Cost API | An admin key |
 
-The menu bar shows what is left of the tightest limit, session or week. Limits for a single model appear only in the popover and analytics.
+The menu bar shows what is left of the tightest limit, session or week, of one service: Claude, unless you choose another in Settings. Limits for a single model appear only in the popover and analytics.
 
 **New tokens** are input, output and cache writes. Every response also reads the whole conversation again from the cache, which adds up to far
 more tokens at a much lower price. The app shows those cache reads separately, and includes them in the estimated cost.
+
+**The model in use** is the one that gave the latest Claude Code response on this Mac. After ten minutes without one, the app says when it was last used.
 
 There is no context percentage, because the transcripts do not include the window size.
 
@@ -57,9 +87,9 @@ not what you pay, so it appears only in analytics. The billed cost is the amount
 ## Privacy
 
 - The database holds counts, models, costs and limits. It never holds the text of your conversations.
-- The app does not read or store your Claude credentials. Claude Code itself requests the limits, with the account you are signed in to there.
-- The admin key is optional and stays in the macOS Keychain. The app contacts `api.anthropic.com` only if you add one.
-- The app is not sandboxed: it needs to read `~/.claude` and run `claude`.
+- The app does not read or store your logins. Claude Code, Codex and Antigravity request the limits themselves, with the accounts you are signed in to there.
+- API keys are optional and stay in the macOS Keychain. The app contacts `api.anthropic.com` and `api.elevenlabs.io` only if you add a key for them.
+- The app is not sandboxed: it needs to read `~/.claude` and run `claude`, `codex` and `agy`.
 - There is no telemetry.
 - Data is stored in `~/Library/Application Support/ClaudeMonitor`. You can delete it in Settings > Data.
 
@@ -84,7 +114,7 @@ database and prints the totals.
 
 - **Prices:** the table is in `ClaudePricing.swift`, with source and date. When you change a price, change `version` too: stored estimates are then recalculated.
 - **Local formats:** Claude Code transcripts are not a stable API. If they change, the adapter needs a review.
-- **`usage_report`:** Anthropic marks it as experimental.
+- **`usage_report`:** Anthropic marks it as experimental. The Codex and Antigravity reports can change too.
 
 ### Website
 

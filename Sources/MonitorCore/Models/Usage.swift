@@ -12,12 +12,25 @@ public enum UsageSource: String, CaseIterable, Codable, Sendable {
     case claudeCode = "claude.code"
     case claudePlan = "claude.plan"
     case claudeAdmin = "claude.admin"
+    case chatGPT = "openai.codex"
+    case gemini = "google.antigravity"
+    case elevenLabs = "elevenlabs.credits"
 
     public var scope: UsageScope {
         switch self {
         case .claudeCode, .claudePlan: .device
-        case .claudeAdmin: .api
+        case .claudeAdmin, .chatGPT, .gemini, .elevenLabs: .api
         }
+    }
+}
+
+/// A service with its own tab.
+public enum Provider: String, CaseIterable, Codable, Sendable, Identifiable {
+    case claude, chatGPT, gemini, elevenLabs
+    public var id: String { rawValue }
+    /// Where the service's limits come from.
+    public var limitSource: UsageSource {
+        switch self { case .claude: .claudePlan; case .chatGPT: .chatGPT; case .gemini: .gemini; case .elevenLabs: .elevenLabs }
     }
 }
 
@@ -108,8 +121,16 @@ public struct LimitReading: Equatable, Sendable, Identifiable {
     public var percent: Double
     public var resetsAt: Date?
     public var capturedAt: Date
+    /// Set when the provider reports an amount and not only a share.
+    public var amount: Amount?
 
-    public init(source: UsageSource, kind: String, window: Window, percent: Double, resetsAt: Date?, capturedAt: Date) {
+    public struct Amount: Equatable, Sendable {
+        public var used: Int, total: Int
+        public init(used: Int, total: Int) { self.used = used; self.total = total }
+    }
+
+    public init(source: UsageSource, kind: String, window: Window, percent: Double, resetsAt: Date?, capturedAt: Date, amount: Amount? = nil) {
+        self.amount = amount
         self.source = source; self.kind = kind; self.window = window; self.percent = percent
         self.resetsAt = resetsAt; self.capturedAt = capturedAt
     }
