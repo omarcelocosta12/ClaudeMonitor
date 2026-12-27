@@ -44,6 +44,7 @@ let scale = Double(ProcessInfo.processInfo.environment["PREVIEW_SCALE"] ?? "") ?
     }
 }
 
+if let i = CommandLine.arguments.firstIndex(of: "--bench") { try await Bench.run(CommandLine.arguments[i + 1]); exit(0) }
 if CommandLine.arguments.contains("--window") { exit(WindowCheck.run() ? 0 : 1) }
 
 let settings = AppSettings(defaults: UserDefaults(suiteName: "ClaudeMonitor.preview")!)
@@ -67,6 +68,7 @@ for p in Provider.allCases {
 let euro = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.euro")!)
 euro.estimateCurrency = .eur
 euro.exchangeRate = ExchangeRate(dollarsPerEuro: 1.1, day: "2026-12-24", fetchedAt: .now)
+render("popover-short-screen") { PopoverView(room: 640, openAnalytics: {}, openSettings: {}).environment(AppModel(snapshot: Fixtures.paidAPI, settings: settings)) }
 render("popover-euro") { popover(AppModel(snapshot: Fixtures.subscription, settings: euro)) }
 let gpt = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.gpt")!)
 gpt.provider = .chatGPT

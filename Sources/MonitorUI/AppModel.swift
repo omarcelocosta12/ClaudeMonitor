@@ -19,6 +19,7 @@ public final class AppModel {
     @ObservationIgnored private let isLive: Bool
     @ObservationIgnored private var service: MonitorService?
     @ObservationIgnored private var loop: Task<Void, Never>?
+    @ObservationIgnored private var follower: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
     /// Last refresh of every source. Following Claude Code does not count, or old limits would look new.
     @ObservationIgnored private var lastRefresh = Date.distantPast
@@ -121,20 +122,28 @@ public final class AppModel {
     public func refresh() { Task { await run(force: true) } }
 
     /// Follows Claude Code while the popover is open, so the model and tokens are current. Reads only what changed in the
-    /// transcripts: no network, no `claude` process. It stops when the popover closes, or after ten minutes.
-    public func followClaudeCode() async {
-        guard isLive else { return }
-        for _ in 0..<60 {
-            try? await Task.sleep(for: .seconds(10))
-            guard !Task.isCancelled else { return }
-            guard hasLoaded, !isRefreshing, let service else { continue }
-            let fresh = try? await service.refresh(configuration, force: false, only: .claudeCode)
-            if let fresh, !isRefreshing, !Task.isCancelled { snapshot = fresh }
+    /// transcripts: no network, no `claude` process.
+    public func popoverOpened() {
+        refreshIfStale()
+        guard isLive, follower == nil else { return }
+        follower = Task { [weak self] in
+            while true {
+                try? await Task.sleep(for: .seconds(10), tolerance: .seconds(1))
+                guard !Task.isCancelled, let self else { return }
+                await self.followClaudeCode()
+            }
         }
     }
+    public func popoverClosed() { follower?.cancel(); follower = nil }
 
-    /// Called when the popover opens, so what it shows is at most a minute old.
-    public func refreshIfStale() {
+    private func followClaudeCode() async {
+        guard hasLoaded, !isRefreshing, let service else { return }
+        let fresh = try? await service.refresh(configuration, force: false, only: .claudeCode)
+        if let fresh, !isRefreshing, !Task.isCancelled, !fresh.hasSameContent(as: snapshot) { snapshot = fresh }
+    }
+
+    /// So what the popover shows when it opens is at most a minute old.
+    private func refreshIfStale() {
         guard isLive, hasLoaded, Date.now.timeIntervalSince(lastRefresh) > 60 else { return }
         Task { await run(force: false) }
     }

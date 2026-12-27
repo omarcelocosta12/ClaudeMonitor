@@ -31,6 +31,8 @@ Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 
   (counted from transcripts, always labelled as this Mac) and the API bill if there is one. One estimate is allowed there by the user's decision (27 December 2026): the API value of Claude Code tokens, marked ≈, named as an estimate and as not a charge.
 - Token figures lead with new tokens (`TokenCounts.new`). Cache reads are about 95% of the total and always shown apart.
 - The menu bar shows what is left of the week for up to three services the user picks (first two connected by default), as one template image. Services without a week show their allowance or balance.
+- The pace of the week is a projection, always worded "At this pace". On short screens only the middle of the popover scrolls.
+- `swift run -c release UIPreview --bench <copy of the database>` times the repeated work.
 - Prepaid services report no total, so they have a `Balance` and never a percentage or a bar. Only the latest balance is stored.
 - Estimates are in dollars and shown in euros (ECB daily rate, with its date) or dollars. Bills keep their own currency.
 - `fitsMenuBarWindow` makes the menu bar window follow its content. Check it with `swift run UIPreview --window`.
@@ -40,4 +42,4 @@ Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 
 - Every service except Claude Code transcripts is off until the user turns it on. Turning one off deletes its data.
 - No logos of the services, only SF Symbols. Screenshots in `docs/` use fixture data, never a real account.
 - Website: static HTML in `docs/` (no build step), served by GitHub Pages. The page drains like a limit as it scrolls; section colours are the app's alert levels. Only real renders of the app.
-- The popover names the model of the latest Claude Code response, and says "last used" after ten minutes. While open it rereads transcripts every 10 s; that never counts as a refresh of the limits.
+- The popover names the model of the latest Claude Code response, and says "last used" after ten minutes. While the window is open it rereads transcripts every 10 s, and it stops when the window closes (`onOpen`/`onClose` in `WindowFit`, because SwiftUI keeps the closed view alive); that never counts as a refresh of the limits.

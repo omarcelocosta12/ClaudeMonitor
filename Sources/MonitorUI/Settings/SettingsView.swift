@@ -108,22 +108,22 @@ private struct ServiceSettings: View {
     var body: some View {
         let settings = model.settings
         Form {
-            Section("Claude") {
+            Section {
                 SourceRow(source: .claudeCode, status: model.snapshot.status(.claudeCode))
                 LimitToggle(provider: .claude, title: "Session and weekly limits", isOn: settings.claudePlanEnabled,
                             help: "Runs the /usage command of the installed Claude Code, with the account you are signed in to there. The app never sees your credentials.")
                 KeyField(secret: .anthropicAdminKey, title: "Paid API: admin key", hint: "sk-ant-admin…",
                          help: "Reads your organization's usage and billed cost. Individual accounts do not have this kind of key.",
                          link: URL(string: "https://platform.claude.com/docs/en/manage-claude/admin-api-keys")!)
-            }
-            Section("ChatGPT") {
+            } header: { Label(Provider.claude.title, systemImage: Provider.claude.symbol) }
+            Section {
                 LimitToggle(provider: .chatGPT, title: "Codex limits", isOn: settings.chatGPTEnabled,
                             help: "Asks the installed Codex, signed in with your ChatGPT plan. OpenAI does not report limits for chats in ChatGPT itself.")
                 KeyField(secret: .openAIAdminKey, title: "Paid API: admin key", hint: "sk-admin-…",
                          help: "Reads what OpenAI bills your API organization, and its tokens. Only organization owners can create this key. A normal API key does not work.",
                          link: URL(string: "https://platform.openai.com/settings/organization/admin-keys")!)
-            }
-            Section("Gemini") {
+            } header: { Label(Provider.chatGPT.title, systemImage: Provider.chatGPT.symbol) }
+            Section {
                 LimitToggle(provider: .gemini, title: "Antigravity quota", isOn: settings.geminiEnabled,
                             help: "Runs the /usage command of Google's Antigravity CLI (agy), signed in with your Google account. It does not cover chats in the Gemini app.")
                 HStack(alignment: .firstTextBaseline) {
@@ -131,31 +131,31 @@ private struct ServiceSettings: View {
                     Spacer()
                     Link("Open AI Studio", destination: URL(string: "https://aistudio.google.com/usage")!).font(.caption11)
                 }
-            }
-            Section("ElevenLabs") {
+            } header: { Label(Provider.gemini.title, systemImage: Provider.gemini.symbol) }
+            Section {
                 KeyField(secret: .elevenLabsKey, title: "API key", hint: "sk_…",
                          help: "Reads your plan's credits, which the API spends too, and any cost beyond them. Create a key that can only read the user: the app needs nothing else.",
                          link: URL(string: "https://elevenlabs.io/app/settings/api-keys")!)
-            }
-            Section("OpenRouter") {
+            } header: { Label(Provider.elevenLabs.title, systemImage: Provider.elevenLabs.symbol) }
+            Section {
                 KeyField(secret: .openRouterKey, title: "API key", hint: "sk-or-…", help: "Reads the credits left in your account. Organizations need a management key.",
                          link: URL(string: "https://openrouter.ai/settings/keys")!)
-            }
-            Section("DeepSeek") {
+            } header: { Label(Provider.openRouter.title, systemImage: Provider.openRouter.symbol) }
+            Section {
                 KeyField(secret: .deepSeekKey, title: "API key", hint: "sk-…", help: "Reads the balance left for the API.", link: URL(string: "https://platform.deepseek.com/api_keys")!)
-            }
-            Section("Kimi") {
+            } header: { Label(Provider.deepSeek.title, systemImage: Provider.deepSeek.symbol) }
+            Section {
                 KeyField(secret: .kimiKey, title: "API key", hint: "sk-…", help: "Reads the balance left for the API. For accounts on platform.kimi.ai, not the one for mainland China.",
                          link: URL(string: "https://platform.kimi.ai/console/api-keys")!)
-            }
-            Section("DeepL") {
+            } header: { Label(Provider.kimi.title, systemImage: Provider.kimi.symbol) }
+            Section {
                 KeyField(secret: .deepLKey, title: "API key", hint: "…:fx on the free plan", help: "Reads the characters used of your API plan. The DeepL translator app has limits of its own, which DeepL does not report.",
                          link: URL(string: "https://www.deepl.com/your-account/keys")!)
-            }
-            Section("Runway") {
+            } header: { Label(Provider.deepL.title, systemImage: Provider.deepL.symbol) }
+            Section {
                 KeyField(secret: .runwayKey, title: "API key", hint: "key_…", help: "Reads the credits left for the API. They are separate from the credits of the Runway app.",
                          link: URL(string: "https://dev.runwayml.com")!)
-            }
+            } header: { Label(Provider.runway.title, systemImage: Provider.runway.symbol) }
         }
         .formStyle(.grouped)
     }
@@ -192,6 +192,8 @@ private struct KeyField: View {
     var link: URL
     @Environment(AppModel.self) private var model
     @ViewState private var value = ""
+    @ViewState private var isEditing = false
+    @FocusState private var isFocused: Bool
     @ViewState private var problem: String?
 
     var body: some View {
@@ -203,10 +205,13 @@ private struct KeyField: View {
                         Button("Remove", role: .destructive) { Task { problem = await model.removeSecret(secret) } }
                     }
                 }
+            } else if !isEditing {
+                LabeledContent(title) { Button("Add Key…") { isEditing = true; isFocused = true }.accessibilityLabel("Add \(title)") }
             } else {
                 Text(title)
                 HStack {
-                    SecureField("", text: $value, prompt: Text(hint)).labelsHidden().textFieldStyle(.roundedBorder).onSubmit(save).accessibilityLabel(title)
+                    SecureField("", text: $value, prompt: Text(hint)).labelsHidden().textFieldStyle(.roundedBorder).focused($isFocused).onSubmit(save).onAppear { isFocused = true }.accessibilityLabel(title)
+                    Button("Cancel") { value = ""; problem = nil; isEditing = false }
                     Button("Save", action: save).disabled(value.isEmpty)
                 }
             }
@@ -220,7 +225,7 @@ private struct KeyField: View {
     }
     private func save() {
         problem = model.saveSecret(value, for: secret)
-        if problem == nil { value = "" }
+        if problem == nil { value = ""; isEditing = false }
     }
 }
 

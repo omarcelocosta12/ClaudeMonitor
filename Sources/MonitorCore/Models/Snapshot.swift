@@ -119,6 +119,13 @@ public struct DashboardSnapshot: Equatable, Sendable {
         currentLimits(of: provider).first { $0.window == .weekly } ?? tightestLimit(of: provider)
     }
 
+    /// Whether anything besides the time of reading differs, so an identical reading does not redraw the interface.
+    public func hasSameContent(as other: DashboardSnapshot) -> Bool {
+        var o = other
+        o.generatedAt = generatedAt
+        return self == o
+    }
+
     public func balances(of provider: Provider) -> [Balance] { balances.filter { $0.source == provider.limitSource } }
 
     public func currentLimits(of provider: Provider) -> [LimitReading] { currentLimits.filter { $0.source == provider.limitSource } }

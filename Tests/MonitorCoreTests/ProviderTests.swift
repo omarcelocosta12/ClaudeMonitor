@@ -93,6 +93,26 @@ import Testing
         guard case .noData = try await DeepLAdapter(secrets: FakeSecrets(values: [.deepLKey: "k"]), http: server.client).collect(into: store, configuration: .init(), now: testNow) else { Issue.record("Expected no data"); return }
         #expect(try store.snapshot(now: testNow, statuses: [:]).limits.isEmpty)
     }
+    @Test func theWeekSaysWhereItIsHeading() {
+        func week(_ percent: Double, daysLeft: Double, window: LimitReading.Window = .weekly) -> LimitReading {
+            .init(source: .claudePlan, kind: "w", window: window, percent: percent, resetsAt: testNow + daysLeft * 86400, capturedAt: testNow)
+        }
+        // Half the week gone.
+        #expect(week(40, daysLeft: 3.5).pace(at: testNow) == .lasts)
+        #expect(week(50, daysLeft: 3.5).pace(at: testNow) == .lasts)
+        #expect(week(70, daysLeft: 3.5).pace(at: testNow) == .runsOut(testNow + 1.5 * 86400))
+        #expect(week(30, daysLeft: 6.9).pace(at: testNow) == nil)   // too early
+        #expect(week(100, daysLeft: 2).pace(at: testNow) == nil)
+        #expect(week(0, daysLeft: 2).pace(at: testNow) == nil)
+        #expect(week(70, daysLeft: -1).pace(at: testNow) == nil)
+        #expect(week(70, daysLeft: 0.1, window: .session).pace(at: testNow) == nil)
+    }
+    @Test func anIdenticalReadingIsNotNews() {
+        let a = DashboardSnapshot(generatedAt: testNow), b = DashboardSnapshot(generatedAt: testNow + 10)
+        #expect(b.hasSameContent(as: a))
+        var c = b; c.balances = [Balance(source: .kimi, amount: 1, currency: "USD", capturedAt: testNow)]
+        #expect(!c.hasSameContent(as: a))
+    }
     @Test func readsTheEuroRateWithItsDate() async throws {
         let server = FakeServer { _ in (200, "<Cube><Cube time='2026-12-24'><Cube currency='USD' rate='1.0695'/><Cube currency='JPY' rate='173.21'/></Cube></Cube>") }
         let r = try await ExchangeRate.latest(http: server.client, now: testNow)

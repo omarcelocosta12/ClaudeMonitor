@@ -4,11 +4,16 @@ import SwiftUI
 /// Laid out like a macOS menu: a tab per service, plain sections between separators, then commands.
 public struct PopoverView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @ViewState private var period: Period = .week
+    @ViewState private var contentHeight: CGFloat = 0
+    /// Room under the menu bar. Nil asks the screen.
+    var room: CGFloat?
     var openAnalytics: () -> Void
     var openSettings: () -> Void
 
-    public init(openAnalytics: @escaping () -> Void, openSettings: @escaping () -> Void) {
+    public init(room: CGFloat? = nil, openAnalytics: @escaping () -> Void, openSettings: @escaping () -> Void) {
+        self.room = room
         self.openAnalytics = openAnalytics
         self.openSettings = openSettings
     }
@@ -21,7 +26,7 @@ public struct PopoverView: View {
                     ProviderTabs(providers: model.providers, selection: model.provider, snapshot: model.snapshot, settings: model.settings) { model.settings.provider = $0 }
                     Separator()
                 }
-                content(now: now)
+                fitted(now: now)
                 Separator()
                 Commands(openAnalytics: openAnalytics, openSettings: openSettings)
             }
@@ -29,8 +34,16 @@ public struct PopoverView: View {
         .frame(width: Theme.popoverWidth)
         .environment(\.estimateMoney, model.estimateMoney)
         // The window brings the system's menu material. This only steadies the contrast over busy wallpapers.
-        .background(Theme.window.opacity(0.45).ignoresSafeArea())
+        .background(Theme.window.opacity(reduceTransparency ? 1 : 0.26).ignoresSafeArea())
         .foregroundStyle(Theme.text)
+    }
+
+    /// On a short screen the middle scrolls, so the tabs and the commands never leave it.
+    @ViewBuilder private func fitted(now: Date) -> some View {
+        let tabs: CGFloat = model.providers.count > 5 ? 116 : model.providers.count > 1 ? 66 : 0, commands: CGFloat = 170
+        let limit = max(240, (room ?? NSScreen.main?.visibleFrame.height ?? 900) - tabs - commands - 12)
+        let measured = content(now: now).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        if contentHeight > limit { ScrollView { measured }.frame(height: limit) } else { measured }
     }
 
     @ViewBuilder private func content(now: Date) -> some View {
@@ -50,6 +63,10 @@ public struct PopoverView: View {
                 if provider == .claude {
                     Separator()
                     Activity(snapshot: model.snapshot, period: $period).inset().zIndex(1)
+                    if !model.snapshot.daily.isEmpty {
+                        Separator()
+                        EstimatedValue(snapshot: model.snapshot).inset()
+                    }
                 }
                 if let source = provider.billSource, model.hasBill(provider) {
                     Separator()
@@ -233,15 +250,22 @@ private struct LimitSection: View {
                     .help(limit.resetsAt.map { "Resets \(Format.dateTime($0))" } ?? "")
             }
             .font(.body12).monospacedDigit().lineLimit(1)
+            if let pace = limit.pace(at: now) {
+                Text(pace == .lasts ? "At this pace, it lasts until the reset" : "At this pace, it runs out \(runsOut(pace))").font(.caption11).foregroundStyle(Theme.secondary)
+                    .help("Assumes you go on using it at the average rate since the week began.")
+            }
         }
         .accessibilityElement(children: .combine)
+    }
+    private func runsOut(_ pace: LimitReading.Pace) -> String {
+        guard case .runsOut(let date) = pace, date > now else { return "very soon" }
+        return "in \(Format.remaining(until: date, from: now))"
     }
 }
 
 private struct Activity: View {
     var snapshot: DashboardSnapshot
     @Binding var period: Period
-    @Environment(\.estimateMoney) private var money
     var body: some View {
         let bars = UsageBar.make(snapshot, period: period, sources: [.claudeCode])
         let total = bars.reduce(0) { $0 + $1.tokens }
@@ -272,31 +296,40 @@ private struct Activity: View {
                     Figure(label: "Context in use", value: context.map { Format.tokens($0.tokens) })
                         .help("Input tokens of the latest Claude Code response. The transcripts do not include the window size, so there is no percentage.")
                 }
-                if total > 0 { estimate(bars.reduce(0) { $0 + $1.cost }) }
             }
         .zIndex(1)
     }
+}
 
-    /// List price of the period's tokens. A comparison, so it says it is not a charge.
-    private func estimate(_ dollars: Double) -> some View {
-        let days = Set(Days.last(period.days, endingAt: snapshot.generatedAt))
-        let unpriced = snapshot.rows([.claudeCode], days: days).contains { $0.unpricedRecords > 0 }
-        return VStack(alignment: .leading, spacing: 1) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Estimated API value, \(period.short)").font(.cardTitle)
-                Spacer()
-                Text("≈ \(money.text(dollars))").font(.cardTitle).monospacedDigit()
-            }
+/// Claude Code tokens at list price. A comparison, so it says it is not a charge.
+private struct EstimatedValue: View {
+    var snapshot: DashboardSnapshot
+    @Environment(\.estimateMoney) private var money
+    var body: some View {
+        let month = snapshot.totals([.claudeCode], days: Days.last(30, endingAt: snapshot.generatedAt))
+        let today = snapshot.totals([.claudeCode], days: Days.last(1, endingAt: snapshot.generatedAt))
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Estimated API value").font(.cardTitle)
+            row("Today", today)
+            row("Last 30 days", month)
             HStack {
                 Text("Not a charge: a plan does not bill per token")
                 Spacer()
                 if let note = money.note { Text(note) }
             }
-            .font(.caption11).foregroundStyle(Theme.secondary)
+            .font(.caption11).foregroundStyle(Theme.secondary).padding(.top, 1)
         }
         .lineLimit(1)
+        .help("What the Claude Code tokens on this Mac, cache reads included, cost at Anthropic's API list prices." + (month.unpricedRecords > 0 ? " Responses from models without a known price are left out." : ""))
+    }
+    private func row(_ title: String, _ t: DashboardSnapshot.Totals) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(t.records == 0 ? "No activity" : t.estimate.map { "≈ \(money.text($0))" } ?? "No known price").monospacedDigit().foregroundStyle(t.records == 0 ? Theme.secondary : Theme.text)
+        }
+        .font(.body12)
         .accessibilityElement(children: .combine)
-        .help("What these tokens, cache reads included, cost at Anthropic's API list prices." + (unpriced ? " Some responses used a model without a known price and are left out." : ""))
     }
 }
 
@@ -344,8 +377,9 @@ private struct Commands: View {
     var body: some View {
         VStack(spacing: 0) {
             Button("Claude Analytics", action: openAnalytics).buttonStyle(MenuRowStyle(symbol: "chart.bar.xaxis"))
-            if model.providers.count == 1 { Button("Add a Service…") { model.settingsTab = .services; openSettings() }.buttonStyle(MenuRowStyle(symbol: "plus.circle")) }
+            if model.providers.count < Provider.allCases.count { Button("Add a Service…") { model.settingsTab = .services; openSettings() }.buttonStyle(MenuRowStyle(symbol: "plus.circle")) }
             Button("Refresh", action: model.refresh).buttonStyle(MenuRowStyle(symbol: "arrow.clockwise", key: "⌘R")).keyboardShortcut("r").disabled(model.isRefreshing)
+            Separator().padding(.horizontal, -6).padding(.vertical, 6)
             Button("Settings…") { model.settingsTab = .general; openSettings() }.buttonStyle(MenuRowStyle(symbol: "gearshape", key: "⌘,")).keyboardShortcut(",")
             Button("Quit Infinity Monitor") { NSApplication.shared.terminate(nil) }.buttonStyle(MenuRowStyle(symbol: "power", key: "⌘Q")).keyboardShortcut("q")
         }

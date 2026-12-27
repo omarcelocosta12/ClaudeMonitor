@@ -184,6 +184,17 @@ public struct LimitReading: Equatable, Sendable, Identifiable {
     /// Whole points left. Complements the rounded share used, so the two always add up to 100.
     public var remainingPercent: Double { max(0, 100 - percent.rounded()) }
 
+    /// Where the week is heading if use goes on as it has since the week began. Nil too early to tell, or once it is used up.
+    public enum Pace: Equatable, Sendable { case lasts, runsOut(Date) }
+    public func pace(at now: Date) -> Pace? {
+        let week = 7 * 86400.0
+        guard window == .weekly, percent > 0, percent < 100, let resetsAt, !isExpired(at: now) else { return nil }
+        let start = resetsAt.addingTimeInterval(-week), elapsed = capturedAt.timeIntervalSince(start)
+        guard elapsed >= week * 0.05, elapsed <= week else { return nil }
+        let end = start.addingTimeInterval(elapsed * 100 / percent)
+        return end >= resetsAt ? .lasts : .runsOut(max(end, now))
+    }
+
     /// After the reset time the old percentage no longer describes anything.
     public func isExpired(at now: Date) -> Bool { resetsAt.map { $0 <= now } ?? false }
 }

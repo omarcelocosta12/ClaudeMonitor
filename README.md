@@ -90,6 +90,8 @@ more tokens at a much lower price. The app shows those cache reads separately, a
 
 **The model in use** is the one that gave the latest Claude Code response on this Mac. After ten minutes without one, the app says when it was last used.
 
+**The pace** under the week assumes you go on at the average rate since the week began. It says whether the limit lasts until the reset, or when it would run out.
+
 There is no context percentage, because the transcripts do not include the window size.
 
 Anthropic does not offer token totals for a personal subscription, so the app does not guess them: tokens from claude.ai or another computer
