@@ -58,6 +58,7 @@ public struct DashboardSnapshot: Equatable, Sendable {
     public var hourly: [HourlyUsage]
     public var billed: [BilledCost]
     public var contexts: [ContextReading]
+    public var balances: [Balance] = []
 
     public init(generatedAt: Date = .now, statuses: [UsageSource: SourceStatus] = [:], limits: [LimitReading] = [],
                 limitHistory: [LimitReading] = [], daily: [DailyUsage] = [], hourly: [HourlyUsage] = [],
@@ -117,6 +118,8 @@ public struct DashboardSnapshot: Equatable, Sendable {
     public func menuBarLimit(of provider: Provider) -> LimitReading? {
         currentLimits(of: provider).first { $0.window == .weekly } ?? tightestLimit(of: provider)
     }
+
+    public func balances(of provider: Provider) -> [Balance] { balances.filter { $0.source == provider.limitSource } }
 
     public func currentLimits(of provider: Provider) -> [LimitReading] { currentLimits.filter { $0.source == provider.limitSource } }
 

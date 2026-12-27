@@ -220,6 +220,7 @@ struct ModelTable: View {
     var source: UsageSource
     var period: Period
     var title: String
+    @Environment(\.estimateMoney) private var money
 
     private struct Entry { var model: String; var tokens = TokenCounts(); var requests = 0; var cost: Double? }
     private var rows: [Entry] {
@@ -260,7 +261,7 @@ struct ModelTable: View {
                                 // The Anthropic API reports tokens without a request count.
                                 Text(r.requests == 0 ? "n/a" : Format.full(r.requests))
                                 Text(Format.tokens(r.tokens.input)); Text(Format.tokens(r.tokens.cacheWrite)); Text(Format.tokens(r.tokens.cacheRead)); Text(Format.tokens(r.tokens.output))
-                                if priced { Text(r.cost.map { Format.money($0) } ?? "no price").fontWeight(.medium) }
+                                if priced { Text(r.cost.map { money.text($0) } ?? "no price").fontWeight(.medium) }
                             }
                         }
                     }

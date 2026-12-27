@@ -27,6 +27,7 @@ public struct PopoverView: View {
             }
         }
         .frame(width: Theme.popoverWidth)
+        .environment(\.estimateMoney, model.estimateMoney)
         // The window brings the system's menu material. This only steadies the contrast over busy wallpapers.
         .background(Theme.window.opacity(0.45).ignoresSafeArea())
         .foregroundStyle(Theme.text)
@@ -42,7 +43,7 @@ public struct PopoverView: View {
             let provider = model.provider
             VStack(spacing: 0) {
                 ServiceHeader(provider: provider, hasPlan: model.hasPlan(provider), snapshot: model.snapshot, isRefreshing: model.isRefreshing, now: now).inset()
-                if model.hasPlan(provider) {
+                if model.hasPlan(provider), !provider.isPrepaid || needsNote(provider) {
                     Separator()
                     Limits(provider: provider, snapshot: model.snapshot, settings: model.settings, now: now, openSettings: openSettings).inset()
                 }
@@ -57,6 +58,11 @@ public struct PopoverView: View {
             }
         }
     }
+}
+
+private extension PopoverView {
+    /// A prepaid service fits in the header, unless there is something to explain.
+    func needsNote(_ provider: Provider) -> Bool { model.snapshot.balances(of: provider).isEmpty || model.snapshot.status(provider.limitSource).state.isFailure }
 }
 
 private extension View {
@@ -75,9 +81,11 @@ private struct ProviderTabs: View {
     var select: (Provider) -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
+        // Up to five fit in a row. More are split evenly over two.
+        let perRow = providers.count > 5 ? (providers.count + 1) / 2 : providers.count
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: perRow), spacing: 4) {
             ForEach(providers) { p in
-                Tab(provider: p, limit: snapshot.tightestLimit(of: p), settings: settings, isSelected: p == selection) { select(p) }
+                Tab(provider: p, limit: snapshot.tightestLimit(of: p), balance: snapshot.balances(of: p), settings: settings, isSelected: p == selection) { select(p) }
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
@@ -86,6 +94,7 @@ private struct ProviderTabs: View {
     private struct Tab: View {
         var provider: Provider
         var limit: LimitReading?
+        var balance: [Balance]
         var settings: AppSettings
         var isSelected: Bool
         var action: () -> Void
@@ -95,9 +104,9 @@ private struct ProviderTabs: View {
             Button(action: action) {
                 VStack(spacing: 3) {
                     Image(systemName: provider.symbol).font(.system(size: 14, weight: .medium)).frame(height: 17)
-                    Text(provider.title).font(.system(size: 11, weight: isSelected ? .semibold : .regular)).lineLimit(1)
+                    Text(provider.title).font(.system(size: 11, weight: isSelected ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 4)
                     // The bar of the selected service is right below, in full size.
-                    MeterBar(percent: limit?.percent ?? 0, tint: tint, height: 3).opacity(isSelected ? 0 : 1).padding(.horizontal, 8)
+                    MeterBar(percent: limit?.percent ?? 0, tint: tint, height: 3).opacity(isSelected || provider.isPrepaid ? 0 : 1).padding(.horizontal, 8)
                 }
                 .foregroundStyle(isSelected ? .white : Theme.secondary)
                 .padding(.top, 6).padding(.bottom, 5).frame(maxWidth: .infinity)
@@ -106,7 +115,7 @@ private struct ProviderTabs: View {
             }
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
-            .accessibilityLabel(limit.map { "\(provider.title), \(Format.percent($0.percent)) used" } ?? provider.title)
+            .accessibilityLabel(limit.map { "\(provider.title), \(Format.percent($0.percent)) used" } ?? (balance.isEmpty ? provider.title : "\(provider.title), \(Format.balance(balance)) left"))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
         private var tint: Color {
@@ -134,6 +143,8 @@ private struct ServiceHeader: View {
                     Text(hasPlan ? provider.headline : "Paid API").font(.menuTitle)
                 }
                 Spacer()
+                let balances = snapshot.balances(of: provider)
+                if !balances.isEmpty { Text("\(Format.balance(balances)) left").font(.menuTitle).monospacedDigit() }
                 if let limit = snapshot.tightestLimit(of: provider) {
                     Text("\(Format.percent(limit.remainingPercent)) left").font(.menuTitle).monospacedDigit()
                     if limit.window == .session || limit.window == .weekly {
@@ -153,8 +164,8 @@ private struct ServiceHeader: View {
 
     /// The age of the limits, not of the last read of the transcripts, which happens far more often.
     private var age: String {
-        let read = snapshot.currentLimits(of: provider).map(\.capturedAt).max() ?? snapshot.status(hasPlan ? provider.limitSource : provider.billSource ?? provider.limitSource).lastSuccess
-        return read.map { "Updated \(Format.ago($0, from: now))" } ?? (hasPlan ? "No limits yet" : "Not read yet")
+        let read = snapshot.currentLimits(of: provider).map(\.capturedAt).max() ?? snapshot.balances(of: provider).first?.capturedAt ?? snapshot.status(hasPlan ? provider.limitSource : provider.billSource ?? provider.limitSource).lastSuccess
+        return read.map { "Updated \(Format.ago($0, from: now))" } ?? (hasPlan && !provider.isPrepaid ? "No limits yet" : "Not read yet")
     }
 }
 
@@ -170,10 +181,11 @@ private struct Limits: View {
         let limits = snapshot.currentLimits(of: provider).sorted { $0.order < $1.order }
         let state = snapshot.status(provider.limitSource).state
         VStack(alignment: .leading, spacing: 13) {
-            if limits.isEmpty { prompt(state) }
+            let balance = snapshot.balances(of: provider).first
+            if limits.isEmpty, balance == nil { prompt(state) }
             ForEach(limits) { LimitSection(limit: $0, tint: provider.tint, severity: .init(percent: $0.percent, warn: settings.warnPercent, critical: settings.criticalPercent), now: now) }
-            if !limits.isEmpty, case .failed(let why) = state {
-                Label("\(why) Values from \(Format.ago(limits.map(\.capturedAt).max() ?? now, from: now)).", systemImage: "exclamationmark.triangle.fill")
+            if let read = limits.map(\.capturedAt).max() ?? balance?.capturedAt, case .failed(let why) = state {
+                Label("\(why.hasSuffix(".") ? why : why + ".") Values from \(Format.ago(read, from: now)).", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -182,7 +194,7 @@ private struct Limits: View {
     private func prompt(_ state: ConnectionState) -> some View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(state == .notConfigured ? "Session and weekly limits" : state == .connected ? "Waiting for the new period" : "Limits unavailable").font(.cardTitle)
+                Text(state == .notConfigured ? provider == .claude ? "Session and weekly limits" : "Connecting" : state == .connected ? "Waiting for the new period" : provider.isPrepaid ? "Balance unavailable" : "Limits unavailable").font(.cardTitle)
                 Text(message(state)).font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -229,6 +241,7 @@ private struct LimitSection: View {
 private struct Activity: View {
     var snapshot: DashboardSnapshot
     @Binding var period: Period
+    @Environment(\.estimateMoney) private var money
     var body: some View {
         let bars = UsageBar.make(snapshot, period: period, sources: [.claudeCode])
         let total = bars.reduce(0) { $0 + $1.tokens }
@@ -259,8 +272,31 @@ private struct Activity: View {
                     Figure(label: "Context in use", value: context.map { Format.tokens($0.tokens) })
                         .help("Input tokens of the latest Claude Code response. The transcripts do not include the window size, so there is no percentage.")
                 }
+                if total > 0 { estimate(bars.reduce(0) { $0 + $1.cost }) }
             }
         .zIndex(1)
+    }
+
+    /// List price of the period's tokens. A comparison, so it says it is not a charge.
+    private func estimate(_ dollars: Double) -> some View {
+        let days = Set(Days.last(period.days, endingAt: snapshot.generatedAt))
+        let unpriced = snapshot.rows([.claudeCode], days: days).contains { $0.unpricedRecords > 0 }
+        return VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Estimated API value, \(period.short)").font(.cardTitle)
+                Spacer()
+                Text("≈ \(money.text(dollars))").font(.cardTitle).monospacedDigit()
+            }
+            HStack {
+                Text("Not a charge: a plan does not bill per token")
+                Spacer()
+                if let note = money.note { Text(note) }
+            }
+            .font(.caption11).foregroundStyle(Theme.secondary)
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+        .help("What these tokens, cache reads included, cost at Anthropic's API list prices." + (unpriced ? " Some responses used a model without a known price and are left out." : ""))
     }
 }
 
@@ -308,9 +344,9 @@ private struct Commands: View {
     var body: some View {
         VStack(spacing: 0) {
             Button("Claude Analytics", action: openAnalytics).buttonStyle(MenuRowStyle(symbol: "chart.bar.xaxis"))
-            if model.providers.count == 1 { Button("Add a Service…", action: openSettings).buttonStyle(MenuRowStyle(symbol: "plus.circle")) }
+            if model.providers.count == 1 { Button("Add a Service…") { model.settingsTab = .services; openSettings() }.buttonStyle(MenuRowStyle(symbol: "plus.circle")) }
             Button("Refresh", action: model.refresh).buttonStyle(MenuRowStyle(symbol: "arrow.clockwise", key: "⌘R")).keyboardShortcut("r").disabled(model.isRefreshing)
-            Button("Settings…", action: openSettings).buttonStyle(MenuRowStyle(symbol: "gearshape", key: "⌘,")).keyboardShortcut(",")
+            Button("Settings…") { model.settingsTab = .general; openSettings() }.buttonStyle(MenuRowStyle(symbol: "gearshape", key: "⌘,")).keyboardShortcut(",")
             Button("Quit Infinity Monitor") { NSApplication.shared.terminate(nil) }.buttonStyle(MenuRowStyle(symbol: "power", key: "⌘Q")).keyboardShortcut("q")
         }
         .padding(.horizontal, 6).padding(.vertical, 6)

@@ -54,6 +54,53 @@ import Testing
             #expect(try store.snapshot(now: testNow + day * 86400, statuses: [:]).billedTotals(from: "", source: .elevenLabs)["USD"] == (cost == "0" ? nil : Double(cost)))
         }
     }
+    @Test(arguments: [
+        (BalanceAdapter.Service.openRouter, Secret.openRouterKey, "openrouter.ai", #"{"data":{"total_credits":100.5,"total_usage":25.75}}"#, 74.75, "USD" as String?),
+        (.deepSeek, .deepSeekKey, "api.deepseek.com", #"{"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"110.00","granted_balance":"10.00","topped_up_balance":"100.00"}]}"#, 110, "CNY"),
+        (.kimi, .kimiKey, "api.moonshot.ai", #"{"code":0,"data":{"available_balance":49.58894,"voucher_balance":46.58893,"cash_balance":3.00001},"scode":"0x0","status":true}"#, 49.58894, "USD"),
+        (.runway, .runwayKey, "api.dev.runwayml.com", #"{"tier":{"maxMonthlyCreditSpend":1,"models":{}},"creditBalance":1250,"usage":{"models":{}}}"#, 1250, nil),
+    ])
+    func prepaidServicesReportWhatIsLeft(service: BalanceAdapter.Service, secret: Secret, host: String, body: String, amount: Double, currency: String?) async throws {
+        let server = FakeServer { _ in (200, body) }, store = try MonitorStore(inMemory: ())
+        let adapter = BalanceAdapter(service, secrets: FakeSecrets(values: [secret: "k"]), http: server.client)
+        // Twice: a new reading replaces the last one.
+        for _ in 0..<2 { #expect(try await adapter.collect(into: store, configuration: .init(), now: testNow) == .connected) }
+        let s = try store.snapshot(now: testNow, statuses: [:])
+        #expect(s.balances == [Balance(source: adapter.source, amount: amount, currency: currency, capturedAt: testNow)])
+        #expect(s.limits.isEmpty)
+        #expect(server.requests.allSatisfy { $0.url?.host() == host && $0.httpMethod == "GET" && $0.value(forHTTPHeaderField: "Authorization") == "Bearer k" })
+        try store.erase(adapter.source)
+        #expect(try store.snapshot(now: testNow, statuses: [:]).balances.isEmpty)
+    }
+    @Test func aPrepaidServiceWithoutAKeyIsNeverContacted() async throws {
+        let server = FakeServer { _ in (500, "") }, store = try MonitorStore(inMemory: ())
+        for s in BalanceAdapter.Service.allCases {
+            #expect(try await BalanceAdapter(s, secrets: FakeSecrets(values: [:]), http: server.client).collect(into: store, configuration: .init(), now: testNow) == .notConfigured)
+        }
+        #expect(server.requests.isEmpty)
+    }
+    @Test func deepLUsesTheServerOfThePlan() async throws {
+        for (key, host) in [("k:fx", "api-free.deepl.com"), ("k", "api.deepl.com")] {
+            let server = FakeServer { _ in (200, #"{"character_count":180118,"character_limit":1250000,"end_time":"2027-01-13T09:18:42Z"}"#) }, store = try MonitorStore(inMemory: ())
+            #expect(try await DeepLAdapter(secrets: FakeSecrets(values: [.deepLKey: key]), http: server.client).collect(into: store, configuration: .init(), now: testNow) == .connected)
+            let l = try #require(try store.snapshot(now: testNow, statuses: [:]).menuBarLimit(of: .deepL))
+            #expect(l.amount == .init(used: 180_118, total: 1_250_000) && l.resetsAt != nil && abs(l.percent - 14.41) < 0.01)
+            #expect(server.requests.first?.url?.host() == host)
+        }
+    }
+    @Test func deepLWithoutALimitShowsNoShare() async throws {
+        let server = FakeServer { _ in (200, #"{"character_count":5947223,"character_limit":1000000000000}"#) }, store = try MonitorStore(inMemory: ())
+        guard case .noData = try await DeepLAdapter(secrets: FakeSecrets(values: [.deepLKey: "k"]), http: server.client).collect(into: store, configuration: .init(), now: testNow) else { Issue.record("Expected no data"); return }
+        #expect(try store.snapshot(now: testNow, statuses: [:]).limits.isEmpty)
+    }
+    @Test func readsTheEuroRateWithItsDate() async throws {
+        let server = FakeServer { _ in (200, "<Cube><Cube time='2026-12-24'><Cube currency='USD' rate='1.0695'/><Cube currency='JPY' rate='173.21'/></Cube></Cube>") }
+        let r = try await ExchangeRate.latest(http: server.client, now: testNow)
+        #expect(r == ExchangeRate(dollarsPerEuro: 1.0695, day: "2026-12-24", fetchedAt: testNow))
+        #expect(!r.isStale(at: testNow + 3600) && r.isStale(at: testNow + 13 * 3600))
+        #expect(ExchangeRate.parse("<html>maintenance</html>", now: testNow) == nil)
+        #expect(ExchangeRate.parse("time='2026-12-24' currency='USD' rate='0'", now: testNow) == nil)
+    }
     @Test func theMenuBarShowsTheWeekOfUpToThreeServices() {
         func l(_ s: UsageSource, _ w: LimitReading.Window, _ p: Double) -> LimitReading { .init(source: s, kind: "\(w)", window: w, percent: p, resetsAt: nil, capturedAt: testNow) }
         let s = DashboardSnapshot(generatedAt: testNow, limits: [l(.claudePlan, .session, 90), l(.claudePlan, .weekly, 20), l(.elevenLabs, .other("Credits"), 40)])

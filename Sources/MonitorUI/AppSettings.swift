@@ -7,7 +7,7 @@ public enum AppearanceChoice: String, CaseIterable, Identifiable {
     case dark, light, system
     public var id: String { rawValue }
     var title: String { switch self { case .dark: "Dark"; case .light: "Light"; case .system: "Match macOS" } }
-    var nsAppearance: NSAppearance? {
+    public var nsAppearance: NSAppearance? {
         switch self { case .dark: NSAppearance(named: .darkAqua); case .light: NSAppearance(named: .aqua); case .system: nil }
     }
 }
@@ -27,6 +27,9 @@ public final class AppSettings {
     public var appearance: AppearanceChoice { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
     public var refreshMinutes: Int { didSet { defaults.set(refreshMinutes, forKey: "refreshMinutes") } }
     public var menuBarValue: MenuBarValue { didSet { defaults.set(menuBarValue.rawValue, forKey: "menuBarValue") } }
+    /// Currency of estimates. Bills keep the currency they were charged in.
+    public var estimateCurrency: EstimateCurrency { didSet { defaults.set(estimateCurrency.rawValue, forKey: "estimateCurrency") } }
+    public var exchangeRate: ExchangeRate? { didSet { defaults.set(try? JSONEncoder().encode(exchangeRate), forKey: "exchangeRate") } }
     public var claudePlanEnabled: Bool { didSet { defaults.set(claudePlanEnabled, forKey: "claudePlanEnabled") } }
     public var chatGPTEnabled: Bool { didSet { defaults.set(chatGPTEnabled, forKey: "chatGPTEnabled") } }
     public var geminiEnabled: Bool { didSet { defaults.set(geminiEnabled, forKey: "geminiEnabled") } }
@@ -46,6 +49,8 @@ public final class AppSettings {
         refreshMinutes = defaults.object(forKey: "refreshMinutes") as? Int ?? 5
         // `showsPercent` is the older on/off preference.
         menuBarValue = defaults.string(forKey: "menuBarValue").flatMap(MenuBarValue.init) ?? (defaults.object(forKey: "showsPercent") as? Bool == false ? .hidden : .remaining)
+        estimateCurrency = defaults.string(forKey: "estimateCurrency").flatMap(EstimateCurrency.init) ?? .preferred
+        exchangeRate = defaults.data(forKey: "exchangeRate").flatMap { try? JSONDecoder().decode(ExchangeRate.self, from: $0) }
         claudePlanEnabled = defaults.bool(forKey: "claudePlanEnabled")
         chatGPTEnabled = defaults.bool(forKey: "chatGPTEnabled")
         geminiEnabled = defaults.bool(forKey: "geminiEnabled")

@@ -30,6 +30,14 @@ enum Format {
         totals.sorted { $0.key < $1.key }.map { money($0.value, $0.key) }.joined(separator: " + ")
     }
 
+    /// US$12.40, or 1,250 credits. `short` is for the menu bar.
+    static func balance(_ b: Balance, short: Bool = false) -> String {
+        guard let c = b.currency else { return short ? (b.amount < 10_000 ? full(Int(b.amount)) : tokens(Int(b.amount))) : "\(full(Int(b.amount))) credits" }
+        let text = b.amount.formatted(.currency(code: c).precision(.fractionLength(short && abs(b.amount) >= 100 ? 0 : 2)).locale(locale))
+        return short ? text.replacingOccurrences(of: "US$", with: "$") : text
+    }
+    static func balance(_ all: [Balance], short: Bool = false) -> String { all.map { balance($0, short: short) }.joined(separator: " + ") }
+
     static func percent(_ v: Double) -> String { number(v, digits: 0) + "%" }
 
     static func remaining(until date: Date, from now: Date) -> String {
@@ -72,35 +80,46 @@ extension UsageSource {
         case .openAIAdmin: "OpenAI API"
         case .gemini: "Gemini quota"
         case .elevenLabs: "ElevenLabs credits"
+        case .openRouter: "OpenRouter balance"
+        case .deepSeek: "DeepSeek balance"
+        case .kimi: "Kimi balance"
+        case .deepL: "DeepL characters"
+        case .runway: "Runway credits"
         }
     }
 }
 
 extension UsageSource {
     var provider: Provider {
-        switch self { case .claudeCode, .claudePlan, .claudeAdmin: .claude; case .chatGPT, .openAIAdmin: .chatGPT; case .gemini: .gemini; case .elevenLabs: .elevenLabs }
+        switch self { case .claudeCode, .claudePlan, .claudeAdmin: .claude; case .chatGPT, .openAIAdmin: .chatGPT; case .gemini: .gemini; case .elevenLabs: .elevenLabs
+        case .openRouter: .openRouter; case .deepSeek: .deepSeek; case .kimi: .kimi; case .deepL: .deepL; case .runway: .runway }
     }
 }
 
 extension Provider {
-    var title: String { switch self { case .claude: "Claude"; case .chatGPT: "ChatGPT"; case .gemini: "Gemini"; case .elevenLabs: "ElevenLabs" } }
+    var title: String { switch self { case .claude: "Claude"; case .chatGPT: "ChatGPT"; case .gemini: "Gemini"; case .elevenLabs: "ElevenLabs"
+        case .openRouter: "OpenRouter"; case .deepSeek: "DeepSeek"; case .kimi: "Kimi"; case .deepL: "DeepL"; case .runway: "Runway" } }
     /// Neutral symbols: the services' logos are their own.
-    var symbol: String { switch self { case .claude: "asterisk"; case .chatGPT: "circle.hexagongrid"; case .gemini: "sparkle"; case .elevenLabs: "waveform" } }
+    var symbol: String { switch self { case .claude: "asterisk"; case .chatGPT: "circle.hexagongrid"; case .gemini: "sparkle"; case .elevenLabs: "waveform"
+        case .openRouter: "arrow.triangle.branch"; case .deepSeek: "water.waves"; case .kimi: "moon"; case .deepL: "character.bubble"; case .runway: "film" } }
     var tint: Color {
         switch self {
         case .claude: Theme.violet
         case .chatGPT: Color(light: 0x0B8468, dark: 0x2FBF9A)
         case .gemini: Theme.blue
-        case .elevenLabs: Color(light: 0x5A5A66, dark: 0xC9C9D4)
+        // Only DeepL draws a bar. The others have a balance.
+        case .deepL: Color(light: 0x1F6F8B, dark: 0x5BB6D6)
+        default: Color(light: 0x5A5A66, dark: 0xC9C9D4)
         }
     }
-    var headline: String { switch self { case .claude: "Your Claude account"; case .chatGPT: "Codex limits"; case .gemini: "Antigravity quota"; case .elevenLabs: "Plan credits" } }
+    var headline: String { switch self { case .claude: "Your Claude account"; case .chatGPT: "Codex limits"; case .gemini: "Antigravity quota"; case .elevenLabs: "Plan credits"; case .deepL: "API characters"; case .runway: "API credits"
+        case .openRouter, .deepSeek, .kimi: "API balance" } }
     var scope: String {
         switch self {
         case .claude: "Account limits, across every device"
         case .chatGPT: "From your ChatGPT plan"
         case .gemini: "From your Google account"
-        case .elevenLabs: "From your ElevenLabs account"
+        default: "From your \(title) account"
         }
     }
 }

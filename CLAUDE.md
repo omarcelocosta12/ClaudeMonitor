@@ -1,6 +1,6 @@
 # Infinity Monitor
 
-Native macOS menu bar app that shows Claude, ChatGPT (Codex), Gemini (Antigravity) and ElevenLabs limits, plus Claude Code usage.
+Native macOS menu bar app that shows Claude, ChatGPT (Codex), Gemini (Antigravity), ElevenLabs and DeepL limits, the balance of OpenRouter, DeepSeek, Kimi and Runway, plus Claude Code usage.
 Other services came back by decision on 27 December 2026, only through official sources: no cookies, no login tokens, no private endpoints.
 Audience: Claude Code users, through a public GitHub repository.
 
@@ -28,9 +28,13 @@ Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 
 - Claude Code repeats a response over several transcript lines. Deduplicate by message id + request id.
 - Not sandboxed: the app must read `~/.claude` and run `claude`.
 - **Real values first.** The popover shows only reported or counted values: account limits (whole account, from Claude), Claude Code on this Mac
-  (counted from transcripts, always labelled as this Mac) and the API bill if there is one. Estimates live only in analytics.
+  (counted from transcripts, always labelled as this Mac) and the API bill if there is one. One estimate is allowed there by the user's decision (27 December 2026): the API value of Claude Code tokens, marked ≈, named as an estimate and as not a charge.
 - Token figures lead with new tokens (`TokenCounts.new`). Cache reads are about 95% of the total and always shown apart.
-- The menu bar shows what is left of the week for up to three services the user picks (first two connected by default), as one template image. ElevenLabs has no week, so it shows credits.
+- The menu bar shows what is left of the week for up to three services the user picks (first two connected by default), as one template image. Services without a week show their allowance or balance.
+- Prepaid services report no total, so they have a `Balance` and never a percentage or a bar. Only the latest balance is stored.
+- Estimates are in dollars and shown in euros (ECB daily rate, with its date) or dollars. Bills keep their own currency.
+- `fitsMenuBarWindow` makes the menu bar window follow its content. Check it with `swift run UIPreview --window`.
+- Left out for lack of an official source an app can use: Gemini API costs, chats in the Gemini and ChatGPT apps. xAI needs a management key and a team id.
 - Renamed from ClaudeMonitor on 27 December 2026. The bundle id, data folder and Keychain service keep the old name on purpose.
 - The popover follows macOS menus: tabs, plain sections, separators, command rows, the user's accent colour for selection.
 - Every service except Claude Code transcripts is off until the user turns it on. Turning one off deletes its data.

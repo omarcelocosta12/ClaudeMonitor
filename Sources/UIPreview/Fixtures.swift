@@ -54,7 +54,7 @@ enum Fixtures {
         return s
     }
     /// What most people see: a subscription and no admin key.
-    static var subscription: DashboardSnapshot { var s = full; s.billed = []; return s }
+    static var subscription: DashboardSnapshot { var s = full; s.billed = []; s.statuses[.claudeAdmin] = nil; return s }
     /// Every service connected.
     static var services: DashboardSnapshot {
         var s = subscription
@@ -67,6 +67,20 @@ enum Fixtures {
         s.limits.append(credits)
         return s
     }
+    /// Every service there is.
+    static var everything: DashboardSnapshot {
+        var s = services
+        for x in [UsageSource.openRouter, .deepSeek, .kimi, .deepL, .runway] { s.statuses[x] = ok }
+        s.balances = [.init(source: .openRouter, amount: 74.75, currency: "USD", capturedAt: now - 60), .init(source: .deepSeek, amount: 110, currency: "CNY", capturedAt: now - 60),
+                      .init(source: .deepSeek, amount: 8.2, currency: "USD", capturedAt: now - 60), .init(source: .kimi, amount: 49.59, currency: "USD", capturedAt: now - 60),
+                      .init(source: .runway, amount: 1250, currency: nil, capturedAt: now - 60)]
+        var c = limit(.deepL, .other("Characters"), 36, hours: 400)
+        c.amount = .init(used: 180_118, total: 500_000)
+        s.limits.append(c)
+        return s
+    }
+    static var staleBalance: DashboardSnapshot { var s = everything; s.statuses[.openRouter] = .init(state: .failed("Key rejected")); return s }
+    static var noBalance: DashboardSnapshot { var s = staleBalance; s.balances.removeAll { $0.source == .openRouter }; return s }
     /// Plans plus the paid APIs.
     static var paidAPI: DashboardSnapshot {
         var s = services

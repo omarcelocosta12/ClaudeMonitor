@@ -1,6 +1,6 @@
 # Infinity Monitor
 
-A native macOS menu bar app that shows what is left of your Claude, ChatGPT (Codex), Gemini and ElevenLabs limits, plus Claude Code tokens and history.
+A native macOS menu bar app that shows what is left of your Claude, ChatGPT (Codex), Gemini and ElevenLabs limits, the balance of paid APIs such as OpenRouter and DeepSeek, plus Claude Code tokens and history.
 It never sees your login: no login token, no browser cookies, no telemetry.
 
 **[See what it does](https://omarcelocosta12.github.io/InfinityMonitor/)**
@@ -23,7 +23,7 @@ It never sees your login: no login token, no browser cookies, no telemetry.
 
 *Real screens of the app, with demo data.*
 
-> Independent project, not affiliated with Anthropic, OpenAI, Google or ElevenLabs. Their names are their trademarks.
+> Independent project, not affiliated with Anthropic, OpenAI, Google, ElevenLabs or any other service named here. Their names are their trademarks.
 
 ## Install
 
@@ -55,8 +55,17 @@ All of them are off until you turn them on in **Settings > Services**.
 |---|---|---|
 | ChatGPT | [Codex](https://developers.openai.com/codex) installed and signed in with ChatGPT | Codex limits of your plan. OpenAI does not report limits for chats in ChatGPT |
 | Gemini | Google's [Antigravity CLI](https://antigravity.google/docs/cli/commands/usage) (`agy`) installed and signed in | Antigravity quota of your Google account. Not chats in the Gemini app |
-| ElevenLabs | An API key that can read the user | Credits of your plan |
+| ElevenLabs | An API key that can read the user | Credits of your plan, and any cost beyond them |
+| OpenRouter | An API key. Organizations need a management key | Credits left |
+| DeepSeek | An API key | API balance left |
+| Kimi | An API key from platform.kimi.ai | API balance left |
+| DeepL | An API key | Characters used of the API plan. Not the translator app |
+| Runway | An API key | API credits left. Not the credits of the Runway app |
+| OpenAI and Anthropic paid APIs | An admin key of your organization | What the provider billed this month |
 
+Google has no official report of Gemini API costs that an app can read, so they are not shown.
+
+OpenAI billing, ElevenLabs and the services in the table after it follow each provider's documentation and are tested against simulated answers, not yet against real accounts.
 The ChatGPT source follows OpenAI's published protocol and is tested against a simulated Codex, not yet against a real account.
 If it fails for you, please [open an issue](https://github.com/omarcelocosta12/InfinityMonitor/issues).
 
@@ -69,9 +78,12 @@ If it fails for you, please [open an issue](https://github.com/omarcelocosta12/I
 | Codex limits | Your ChatGPT plan | `codex app-server`, `account/rateLimits/read` | Turning it on |
 | Gemini quota | Your Google account | `agy -p /usage` | Turning it on |
 | ElevenLabs credits | Your ElevenLabs account | `GET /v1/user/subscription` | An API key |
+| Balances | Your account in that service | OpenRouter `GET /credits`, DeepSeek `GET /user/balance`, Kimi `GET /users/me/balance`, Runway `GET /v1/organization` | An API key |
+| DeepL characters | Your API plan | `GET /v2/usage` | An API key |
+| OpenAI usage and billed cost | Your API organization | Usage and Costs API | An admin key |
 | Anthropic usage and billed cost | Your API organization | Usage and Cost API | An admin key |
 
-The menu bar shows what is left of the week for up to three services, chosen in **Settings > General**. ElevenLabs has no weekly limit, so it shows the credits left in the plan. Limits for a single model appear only in the popover and analytics.
+The menu bar shows what is left of the week for up to three services, chosen in **Settings > General**. Services without a weekly limit show what is left of their allowance or balance. Limits for a single model appear only in the popover and analytics.
 
 **New tokens** are input, output and cache writes. Every response also reads the whole conversation again from the cache, which adds up to far
 more tokens at a much lower price. The app shows those cache reads separately, and includes them in the estimated cost.
@@ -84,13 +96,14 @@ Anthropic does not offer token totals for a personal subscription, so the app do
 are not included, while the percentages do count them.
 
 **Estimated and billed are different things.** The estimate multiplies Claude Code tokens by the API list price. On a subscription, it is
-not what you pay, so it appears only in analytics. The billed cost is the amount the Anthropic API reports. The app never adds them together.
+not what you pay, and the app says so next to it. It can be in euros, at the daily rate of the European Central Bank, or in US dollars. The billed cost is the amount the provider reports. The app never adds them together.
 
 ## Privacy
 
 - The database holds counts, models, costs and limits. It never holds the text of your conversations.
 - The app does not read or store your logins. Claude Code, Codex and Antigravity request the limits themselves, with the accounts you are signed in to there.
-- API keys are optional and stay in the macOS Keychain. The app contacts `api.anthropic.com` and `api.elevenlabs.io` only if you add a key for them.
+- API keys are optional and stay in the macOS Keychain. The app contacts a service only if you add a key for it, and each key goes only to its own service.
+- With estimates in euros, the default where the Mac's region uses the euro, the app reads the public exchange rate from `www.ecb.europa.eu`. It sends nothing about you. Choose US dollars to avoid it.
 - The app is not sandboxed: it needs to read `~/.claude` and run `claude`, `codex` and `agy`.
 - There is no telemetry.
 - Data is stored in `~/Library/Application Support/ClaudeMonitor`. You can delete it in Settings > Data.

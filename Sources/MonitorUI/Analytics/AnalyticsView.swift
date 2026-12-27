@@ -35,6 +35,7 @@ public struct AnalyticsContent: View {
                 UsagePage(snapshot: model.snapshot, settings: model.settings, period: period)
             }
         }
+        .environment(\.estimateMoney, model.estimateMoney)
         .foregroundStyle(Theme.text)
         .frame(maxWidth: 1100)
         .frame(maxWidth: .infinity)

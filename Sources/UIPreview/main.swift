@@ -44,16 +44,30 @@ let scale = Double(ProcessInfo.processInfo.environment["PREVIEW_SCALE"] ?? "") ?
     }
 }
 
+if CommandLine.arguments.contains("--window") { exit(WindowCheck.run() ? 0 : 1) }
+
 let settings = AppSettings(defaults: UserDefaults(suiteName: "ClaudeMonitor.preview")!)
+settings.estimateCurrency = .usd
 @MainActor func popover(_ m: AppModel) -> some View { PopoverView(openAnalytics: {}, openSettings: {}).environment(m) }
+
+@MainActor func settingsPage(_ tab: SettingsView.Tab, _ s: DashboardSnapshot, _ settings: AppSettings) -> some View {
+    let m = AppModel(snapshot: s, settings: settings)
+    m.settingsTab = tab
+    return SettingsView().environment(m)
+}
 
 render("popover-full") { popover(AppModel(snapshot: Fixtures.full, settings: settings)) }
 render("popover-subscription") { popover(AppModel(snapshot: Fixtures.subscription, settings: settings)) }
 for p in Provider.allCases {
     let s = AppSettings(defaults: UserDefaults(suiteName: "ClaudeMonitor.preview.\(p.rawValue)")!)
     s.provider = p
+    s.estimateCurrency = .usd
     render("popover-services-\(p.rawValue)") { popover(AppModel(snapshot: Fixtures.services, settings: s)) }
 }
+let euro = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.euro")!)
+euro.estimateCurrency = .eur
+euro.exchangeRate = ExchangeRate(dollarsPerEuro: 1.1, day: "2026-12-24", fetchedAt: .now)
+render("popover-euro") { popover(AppModel(snapshot: Fixtures.subscription, settings: euro)) }
 let gpt = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.gpt")!)
 gpt.provider = .chatGPT
 for (name, s) in [("paid", Fixtures.paidAPI), ("only", Fixtures.onlyAPI), ("refused", Fixtures.refusedKey)] { render("popover-api-\(name)") { popover(AppModel(snapshot: s, settings: gpt)) } }
@@ -73,9 +87,20 @@ for (name, s) in [("full", Fixtures.full), ("first-use", Fixtures.firstUse)] {
 for (name, s) in [("normal", Fixtures.full), ("critical", Fixtures.critical), ("empty", Fixtures.firstUse)] {
     render("menubar-\(name)") { MenuBarLabel().padding(6).environment(AppModel(snapshot: s, settings: settings)) }
 }
+for (name, p, s) in [("openrouter", Provider.openRouter, Fixtures.everything), ("deepseek", .deepSeek, Fixtures.everything), ("deepl", .deepL, Fixtures.everything), ("stale", .openRouter, Fixtures.staleBalance), ("failed", .openRouter, Fixtures.noBalance)] {
+    let c = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.all.\(name)")!)
+    c.provider = p
+    c.menuBarProviders = [.claude, .openRouter, .runway]
+    render("popover-all-\(name)") { popover(AppModel(snapshot: s, settings: c)) }
+    if name == "openrouter" { render("menubar-balance") { MenuBarLabel().padding(6).environment(AppModel(snapshot: s, settings: c)) } }
+}
+let bright = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.bright")!)
+bright.appearance = .light
+render("settings-bright") { settingsPage(.general, Fixtures.services, bright) }
+render("settings-bright-services") { settingsPage(.services, Fixtures.services, bright) }
 let three = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.three")!)
 three.menuBarProviders = [.claude, .gemini, .elevenLabs]
 render("menubar-three") { MenuBarLabel().padding(6).environment(AppModel(snapshot: Fixtures.services, settings: three)) }
-render("settings-menubar") { SettingsView(tab: .general).environment(AppModel(snapshot: Fixtures.services, settings: three)) }
-for tab in SettingsView.Tab.allCases { render("settings-\(tab.rawValue)") { SettingsView(tab: tab).environment(AppModel(snapshot: Fixtures.firstUse, settings: settings)) } }
+render("settings-menubar") { settingsPage(.general, Fixtures.services, three) }
+for tab in SettingsView.Tab.allCases { render("settings-\(tab.rawValue)") { settingsPage(tab, Fixtures.firstUse, settings) } }
 try capture()

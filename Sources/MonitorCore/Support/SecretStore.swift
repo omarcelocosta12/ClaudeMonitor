@@ -5,6 +5,11 @@ public enum Secret: String, CaseIterable, Sendable {
     case anthropicAdminKey = "anthropic-admin-key"
     case openAIAdminKey = "openai-admin-key"
     case elevenLabsKey = "elevenlabs-key"
+    case openRouterKey = "openrouter-key"
+    case deepSeekKey = "deepseek-key"
+    case kimiKey = "kimi-key"
+    case deepLKey = "deepl-key"
+    case runwayKey = "runway-key"
 }
 
 public protocol SecretReading: Sendable {

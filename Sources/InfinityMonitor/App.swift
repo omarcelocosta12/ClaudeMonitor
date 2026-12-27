@@ -48,6 +48,7 @@ private struct PopoverRoot: View {
             openSettings()
             NSApp.activate()
         })
+        .fitsMenuBarWindow(appearance: model.settings.appearance.nsAppearance)
         .preferredColorScheme(model.settings.appearance.scheme)
         .onAppear(perform: model.refreshIfStale)
         .task { await model.followClaudeCode() }

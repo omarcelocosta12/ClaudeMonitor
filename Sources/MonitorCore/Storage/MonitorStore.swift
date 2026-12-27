@@ -63,6 +63,10 @@ public final class MonitorStore: Sendable {
         m.registerMigration("v2 amounts") { db in
             try db.execute(sql: "ALTER TABLE limits ADD COLUMN used INTEGER; ALTER TABLE limits ADD COLUMN total INTEGER;")
         }
+        m.registerMigration("v3 balances") { db in
+            // An empty currency means credits of the service.
+            try db.execute(sql: "CREATE TABLE balance (source TEXT NOT NULL, currency TEXT NOT NULL, amount REAL NOT NULL, captured REAL NOT NULL, PRIMARY KEY (source, currency)) WITHOUT ROWID;")
+        }
         return m
     }
 
@@ -109,6 +113,16 @@ public final class MonitorStore: Sendable {
         }
     }
 
+    /// Only the latest balance is kept.
+    public func replaceBalances(_ rows: [Balance], source: UsageSource) throws {
+        try db.write { db in
+            try db.execute(sql: "DELETE FROM balance WHERE source = ?", arguments: [source.rawValue])
+            for b in rows {
+                try db.execute(sql: "INSERT OR REPLACE INTO balance VALUES (?,?,?,?)", arguments: [source.rawValue, b.currency ?? "", b.amount, b.capturedAt.timeIntervalSince1970])
+            }
+        }
+    }
+
     public func recordSuccess(_ source: UsageSource, at date: Date) throws {
         try db.write { try $0.execute(sql: "INSERT OR REPLACE INTO success VALUES (?,?)", arguments: [source.rawValue, date.timeIntervalSince1970]) }
     }
@@ -137,14 +151,14 @@ public final class MonitorStore: Sendable {
 
     public func eraseAll() throws {
         try db.write { db in
-            for t in ["usage", "billed", "limits", "cursor", "success", "meta"] { try db.execute(sql: "DELETE FROM \(t)") }
+            for t in ["usage", "billed", "limits", "balance", "cursor", "success", "meta"] { try db.execute(sql: "DELETE FROM \(t)") }
         }
         try db.writeWithoutTransaction { try $0.execute(sql: "VACUUM") }
     }
 
     public func erase(_ source: UsageSource) throws {
         try db.write { db in
-            for t in ["usage", "billed", "limits", "success"] { try db.execute(sql: "DELETE FROM \(t) WHERE source = ?", arguments: [source.rawValue]) }
+            for t in ["usage", "billed", "limits", "balance", "success"] { try db.execute(sql: "DELETE FROM \(t) WHERE source = ?", arguments: [source.rawValue]) }
         }
     }
 
@@ -206,6 +220,10 @@ public final class MonitorStore: Sendable {
                 """).compactMap(Self.limit)
             s.limitHistory = try Row.fetchAll(db, sql: "SELECT * FROM limits WHERE captured >= ? ORDER BY captured",
                                               arguments: [now.addingTimeInterval(-7 * 86400).timeIntervalSince1970]).compactMap(Self.limit)
+            s.balances = try Row.fetchAll(db, sql: "SELECT * FROM balance ORDER BY source, currency").compactMap { r in
+                let currency: String = r["currency"]
+                return UsageSource(rawValue: r["source"]).map { Balance(source: $0, amount: r["amount"], currency: currency.isEmpty ? nil : currency, capturedAt: Date(timeIntervalSince1970: r["captured"])) }
+            }
             for source in [UsageSource.claudeCode] {
                 if let r = try Row.fetchOne(db, sql: "SELECT * FROM usage WHERE source = ? AND sidechain = 0 ORDER BY ts DESC LIMIT 1", arguments: [source.rawValue]) {
                     let u = Self.record(r), t = u.tokens

@@ -5,20 +5,50 @@ import SwiftUI
 public struct SettingsView: View {
     @Environment(AppModel.self) private var model
     public enum Tab: String, CaseIterable, Sendable { case general, services, alerts, data }
-    @ViewState private var tab: Tab
-    public init(tab: Tab = .services) { _tab = ViewState(initialValue: tab) }
+    public init() {}
 
     public var body: some View {
-        TabView(selection: $tab) {
-            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag(Tab.general)
-            ServiceSettings().tabItem { Label("Services", systemImage: "gauge.with.dots.needle.33percent") }.tag(Tab.services)
-            AlertSettings().tabItem { Label("Notifications", systemImage: "bell") }.tag(Tab.alerts)
-            DataSettings().tabItem { Label("Data", systemImage: "internaldrive") }.tag(Tab.data)
+        VStack(spacing: 0) {
+            HStack(spacing: 26) { ForEach(Tab.allCases, id: \.self) { TabButton(tab: $0, isSelected: $0 == model.settingsTab) { model.settingsTab = $0 } } }
+                .padding(.top, 6).padding(.bottom, 10).frame(maxWidth: .infinity)
+            Hairline()
+            switch model.settingsTab {
+            case .general: GeneralSettings()
+            case .services: ServiceSettings()
+            case .alerts: AlertSettings()
+            case .data: DataSettings()
+            }
         }
         .frame(width: 540, height: 520)
         .tint(Theme.accentFill)
         .preferredColorScheme(model.settings.appearance.scheme)
     }
+}
+
+/// No background: the selected page is only its icon and name in blue.
+private struct TabButton: View {
+    var tab: SettingsView.Tab
+    var isSelected: Bool
+    var select: (SettingsView.Tab) -> Void
+    @ViewState private var hovering = false
+    var body: some View {
+        Button { select(tab) } label: {
+            VStack(spacing: 3) {
+                Image(systemName: tab.symbol).font(.system(size: 18)).frame(height: 22)
+                Text(tab.title).font(.system(size: 11))
+            }
+            .foregroundStyle(isSelected ? Theme.link : hovering ? Theme.text : Theme.secondary)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private extension SettingsView.Tab {
+    var title: String { switch self { case .general: "General"; case .services: "Services"; case .alerts: "Notifications"; case .data: "Data" } }
+    var symbol: String { switch self { case .general: "gearshape"; case .services: "gauge.with.dots.needle.33percent"; case .alerts: "bell"; case .data: "internaldrive" } }
 }
 
 extension AppearanceChoice {
@@ -34,10 +64,15 @@ private struct GeneralSettings: View {
         @Bindable var settings = model.settings
         Form {
             Section {
-                Picker("Appearance", selection: $settings.appearance) { ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0) } }
+                Picker("Appearance", selection: $settings.appearance) { ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
                 VStack(alignment: .leading, spacing: 4) {
                     Picker("Menu bar percentage", selection: $settings.menuBarValue) { ForEach(MenuBarValue.allCases) { Text($0.title).tag($0) } }
-                    Text("Of the week. ElevenLabs has no weekly limit, so it shows the plan's credits.").font(.caption11).foregroundStyle(.secondary)
+                    Text("Of the week. Services without a weekly limit show their plan's allowance or the balance left.").font(.caption11).foregroundStyle(.secondary)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker("Estimated value in", selection: $settings.estimateCurrency) { ForEach(EstimateCurrency.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
+                        .onChange(of: settings.estimateCurrency) { Task { await model.updateExchangeRate() } }
+                    Text("What Claude Code tokens would cost at API prices. Euros use the daily rate of the European Central Bank.").font(.caption11).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Toggle("Open at login", isOn: Binding(get: { atLogin }, set: { on in
                     problem = model.setOpensAtLogin(on)
@@ -101,6 +136,25 @@ private struct ServiceSettings: View {
                 KeyField(secret: .elevenLabsKey, title: "API key", hint: "sk_…",
                          help: "Reads your plan's credits, which the API spends too, and any cost beyond them. Create a key that can only read the user: the app needs nothing else.",
                          link: URL(string: "https://elevenlabs.io/app/settings/api-keys")!)
+            }
+            Section("OpenRouter") {
+                KeyField(secret: .openRouterKey, title: "API key", hint: "sk-or-…", help: "Reads the credits left in your account. Organizations need a management key.",
+                         link: URL(string: "https://openrouter.ai/settings/keys")!)
+            }
+            Section("DeepSeek") {
+                KeyField(secret: .deepSeekKey, title: "API key", hint: "sk-…", help: "Reads the balance left for the API.", link: URL(string: "https://platform.deepseek.com/api_keys")!)
+            }
+            Section("Kimi") {
+                KeyField(secret: .kimiKey, title: "API key", hint: "sk-…", help: "Reads the balance left for the API. For accounts on platform.kimi.ai, not the one for mainland China.",
+                         link: URL(string: "https://platform.kimi.ai/console/api-keys")!)
+            }
+            Section("DeepL") {
+                KeyField(secret: .deepLKey, title: "API key", hint: "…:fx on the free plan", help: "Reads the characters used of your API plan. The DeepL translator app has limits of its own, which DeepL does not report.",
+                         link: URL(string: "https://www.deepl.com/your-account/keys")!)
+            }
+            Section("Runway") {
+                KeyField(secret: .runwayKey, title: "API key", hint: "key_…", help: "Reads the credits left for the API. They are separate from the credits of the Runway app.",
+                         link: URL(string: "https://dev.runwayml.com")!)
             }
         }
         .formStyle(.grouped)
@@ -232,7 +286,7 @@ private struct DataSettings: View {
                 FooterText("History holds counts, models, costs and limits. Never the text of your conversations. Keys stay in the macOS Keychain.")
             }
             Section("External connections") {
-                Text("The app contacts api.anthropic.com, api.openai.com and api.elevenlabs.io, and only if you save a key for them. Other limits are requested by the tools you turn on: Claude Code, Codex and Antigravity. There is no telemetry.")
+                Text("The app contacts only the services you save a key for: Anthropic, OpenAI, ElevenLabs, OpenRouter, DeepSeek, Kimi, DeepL or Runway. Each key goes only to its own service. With estimates in euros, it also reads the public exchange rate of the European Central Bank, without sending anything about you. Other limits are requested by the tools you turn on: Claude Code, Codex and Antigravity. There is no telemetry.")
                     .font(.body12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -1,22 +1,29 @@
 import AppKit
+import MonitorCore
 import SwiftUI
 
-/// Menu bar item: the symbol of each chosen service with what is left of its week. A plain gauge when there is nothing to show.
+/// Menu bar item: the symbol of each chosen service with what is left of its week, or of its balance. A plain gauge when there is nothing to show.
 public struct MenuBarLabel: View {
     @Environment(AppModel.self) private var model
     public init() {}
     public var body: some View {
         let choice = model.settings.menuBarValue
-        let items = choice == .hidden ? [] : model.menuBarProviders.compactMap { p in model.snapshot.menuBarLimit(of: p).map { (provider: p, limit: $0) } }
+        let items = choice == .hidden ? [] : model.menuBarProviders.compactMap { p -> (provider: Provider, text: String, spoken: String)? in
+            // A balance has no used share, so it always shows what is left.
+            let balances = model.snapshot.balances(of: p)
+            if !balances.isEmpty { return (p, Format.balance(balances, short: true), "\(Format.balance(balances)) left") }
+            guard let limit = model.snapshot.menuBarLimit(of: p) else { return nil }
+            return (p, Format.percent(choice == .used ? limit.percent : limit.remainingPercent), "\(Format.percent(limit.remainingPercent)) left, \(limit.title.lowercased())")
+        }
         Group {
             if items.isEmpty {
                 Image(nsImage: Self.icon(percent: model.snapshot.menuBarLimit(of: .claude)?.remainingPercent))
             } else {
-                Image(nsImage: Self.strip(items.map { ($0.provider.symbol, Format.percent(choice == .used ? $0.limit.percent : $0.limit.remainingPercent)) }))
+                Image(nsImage: Self.strip(items.map { ($0.provider.symbol, $0.text) }))
             }
         }
         .accessibilityLabel(items.isEmpty ? "Infinity Monitor" : "Infinity Monitor. " + items.map {
-            "\($0.provider.title), \(Format.percent($0.limit.remainingPercent)) left, \($0.limit.title.lowercased())"
+            "\($0.provider.title), \($0.spoken)"
         }.joined(separator: ". "))
     }
 

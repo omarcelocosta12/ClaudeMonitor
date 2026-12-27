@@ -53,8 +53,10 @@ struct UsageChart: View {
     @ViewState private var hovered: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private func value(_ b: UsageBar) -> Double { metric == .tokens ? Double(b.tokens) : b.cost }
-    private func label(_ v: Double) -> String { metric == .tokens ? Format.tokens(Int(v)) : Format.money(v) }
+    @Environment(\.estimateMoney) private var money
+
+    private func value(_ b: UsageBar) -> Double { metric == .tokens ? Double(b.tokens) : money.value(b.cost) }
+    private func label(_ v: Double) -> String { metric == .tokens ? Format.tokens(Int(v)) : money.label(v) }
     private var ticks: [String] {
         let step = bars.count <= 7 ? 1 : bars.count <= 24 ? 6 : bars.count <= 31 ? 7 : 21
         return bars.enumerated().filter { (bars.count - 1 - $0.offset) % step == 0 }.map(\.element.id)
@@ -99,7 +101,7 @@ struct UsageChart: View {
                         } else { hovered = nil }
                     }
                 if let b = bars.first(where: { $0.id == hovered }), let x = proxy.position(forX: b.id) {
-                    ChartTooltip(title: b.title, rows: [("New tokens", Format.full(b.tokens)), ("Cache reads", Format.full(b.cacheReads)), ("Estimated cost", Format.money(b.cost))])
+                    ChartTooltip(title: b.title, rows: [("New tokens", Format.full(b.tokens)), ("Cache reads", Format.full(b.cacheReads)), ("Estimated cost", money.text(b.cost))])
                         .fixedSize()
                         .modifier(TooltipPlacement(x: plot.minX + x, width: g.size.width))
                         .allowsHitTesting(false)

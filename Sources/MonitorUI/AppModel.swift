@@ -45,7 +45,10 @@ public final class AppModel {
         isLive = false
     }
 
-    /// Services with a share to show. A bill has no limit to take a percentage of.
+    /// Which page Settings opens on.
+    public var settingsTab: SettingsView.Tab = .general
+
+    /// Services with a share or a balance to show. A bill has neither.
     var menuBarCandidates: [Provider] { providers.filter(hasPlan) }
     /// The services shown in the menu bar.
     var menuBarProviders: [Provider] { Provider.inMenuBar(chosen: settings.menuBarProviders, connected: menuBarCandidates) }
@@ -60,8 +63,7 @@ public final class AppModel {
             switch $0 {
             case .claude: true
             case .chatGPT: hasPlan(.chatGPT) || hasBill(.chatGPT)
-            case .gemini: hasPlan(.gemini)
-            case .elevenLabs: hasPlan(.elevenLabs)
+            default: hasPlan($0)
             }
         }
     }
@@ -72,7 +74,7 @@ public final class AppModel {
         case .claude: true
         case .chatGPT: settings.chatGPTEnabled
         case .gemini: settings.geminiEnabled
-        case .elevenLabs: storedSecrets.contains(.elevenLabsKey)
+        default: provider.key.map(storedSecrets.contains) ?? false
         }
     }
     func hasBill(_ provider: Provider) -> Bool {
@@ -82,6 +84,16 @@ public final class AppModel {
         return snapshot.status(source).state != .notConfigured || storedSecrets.contains { $0.source == source }
     }
     var provider: Provider { providers.contains(settings.provider) ? settings.provider : .claude }
+
+    var estimateMoney: EstimateMoney {
+        settings.estimateCurrency == .usd ? .init() : .init(rate: settings.exchangeRate, isWaiting: settings.exchangeRate == nil)
+    }
+
+    /// Asks for a new rate only while estimates are in euros. On failure the last one stays, with its date.
+    func updateExchangeRate() async {
+        guard isLive, settings.estimateCurrency == .eur, settings.exchangeRate?.isStale(at: .now) ?? true else { return }
+        if let rate = try? await ExchangeRate.latest() { settings.exchangeRate = rate }
+    }
 
     private var configuration: MonitorConfiguration {
         .init(claudePlanEnabled: settings.claudePlanEnabled, chatGPTEnabled: settings.chatGPTEnabled, geminiEnabled: settings.geminiEnabled, retentionDays: settings.retentionDays)
@@ -142,6 +154,7 @@ public final class AppModel {
                 lastRefresh = .now
                 fatalError = nil
                 await notifier.process(snapshot, settings: settings)
+                await updateExchangeRate()
             } catch {
                 fatalError = "The local database did not open. Check that the disk has free space and the app's folder is writable."
             }
@@ -153,8 +166,8 @@ public final class AppModel {
         if let service { return service }
         let s = MonitorService(store: try MonitorStore(url: MonitorStore.defaultURL()), adapters: [
             ClaudeCodeAdapter(), ClaudePlanAdapter(), AnthropicAdminAdapter(secrets: keychain),
-            ChatGPTAdapter(), OpenAIAdminAdapter(secrets: keychain), GeminiAdapter(), ElevenLabsAdapter(secrets: keychain),
-        ])
+            ChatGPTAdapter(), OpenAIAdminAdapter(secrets: keychain), GeminiAdapter(), ElevenLabsAdapter(secrets: keychain), DeepLAdapter(secrets: keychain),
+        ] + BalanceAdapter.Service.allCases.map { BalanceAdapter($0, secrets: keychain) })
         service = s
         return s
     }
@@ -185,13 +198,13 @@ public final class AppModel {
         } catch { return error.localizedDescription }
     }
 
-    /// Turns a service's limits on or off. Turning one off deletes what it had stored. ElevenLabs is on while it has a key.
+    /// Turns a service's limits on or off. Turning one off deletes what it had stored. The services with an API key are on while they have one.
     func setEnabled(_ provider: Provider, _ on: Bool) async {
         switch provider {
         case .claude: settings.claudePlanEnabled = on
         case .chatGPT: settings.chatGPTEnabled = on
         case .gemini: settings.geminiEnabled = on
-        case .elevenLabs: return
+        default: return
         }
         if !on, isLive { try? await openService().forget(provider.limitSource) }
         refresh()
@@ -218,6 +231,7 @@ public final class AppModel {
 
 extension Secret {
     var source: UsageSource {
-        switch self { case .anthropicAdminKey: .claudeAdmin; case .openAIAdminKey: .openAIAdmin; case .elevenLabsKey: .elevenLabs }
+        switch self { case .anthropicAdminKey: .claudeAdmin; case .openAIAdminKey: .openAIAdmin; case .elevenLabsKey: .elevenLabs
+        case .openRouterKey: .openRouter; case .deepSeekKey: .deepSeek; case .kimiKey: .kimi; case .deepLKey: .deepL; case .runwayKey: .runway }
     }
 }

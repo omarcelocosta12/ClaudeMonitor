@@ -16,18 +16,23 @@ public enum UsageSource: String, CaseIterable, Codable, Sendable {
     case openAIAdmin = "openai.admin"
     case gemini = "google.antigravity"
     case elevenLabs = "elevenlabs.credits"
+    case openRouter = "openrouter.credits"
+    case deepSeek = "deepseek.balance"
+    case kimi = "moonshot.balance"
+    case deepL = "deepl.usage"
+    case runway = "runway.credits"
 
     public var scope: UsageScope {
         switch self {
         case .claudeCode, .claudePlan: .device
-        case .claudeAdmin, .openAIAdmin, .chatGPT, .gemini, .elevenLabs: .api
+        case .claudeAdmin, .openAIAdmin, .chatGPT, .gemini, .elevenLabs, .openRouter, .deepSeek, .kimi, .deepL, .runway: .api
         }
     }
 }
 
 /// A service with its own tab.
 public enum Provider: String, CaseIterable, Codable, Sendable, Identifiable {
-    case claude, chatGPT, gemini, elevenLabs
+    case claude, chatGPT, gemini, elevenLabs, openRouter, deepSeek, kimi, deepL, runway
     public var id: String { rawValue }
 
     public static let menuBarMaximum = 3
@@ -38,11 +43,26 @@ public enum Provider: String, CaseIterable, Codable, Sendable, Identifiable {
     }
     /// Where the service's limits come from.
     public var limitSource: UsageSource {
-        switch self { case .claude: .claudePlan; case .chatGPT: .chatGPT; case .gemini: .gemini; case .elevenLabs: .elevenLabs }
+        switch self { case .claude: .claudePlan; case .chatGPT: .chatGPT; case .gemini: .gemini; case .elevenLabs: .elevenLabs
+        case .openRouter: .openRouter; case .deepSeek: .deepSeek; case .kimi: .kimi; case .deepL: .deepL; case .runway: .runway }
     }
+    /// The API key that connects the service. Nil for services that a tool on this Mac reads.
+    public var key: Secret? {
+        switch self {
+        case .claude, .chatGPT, .gemini: nil
+        case .elevenLabs: .elevenLabsKey
+        case .openRouter: .openRouterKey
+        case .deepSeek: .deepSeekKey
+        case .kimi: .kimiKey
+        case .deepL: .deepLKey
+        case .runway: .runwayKey
+        }
+    }
+    /// Prepaid services report what is left and no total, so they have an amount and never a percentage.
+    public var isPrepaid: Bool { switch self { case .openRouter, .deepSeek, .kimi, .runway: true; default: false } }
     /// Where the bill of the paid API comes from. Nil when the service has no official report an app can read.
     public var billSource: UsageSource? {
-        switch self { case .claude: .claudeAdmin; case .chatGPT: .openAIAdmin; case .elevenLabs: .elevenLabs; case .gemini: nil }
+        switch self { case .claude: .claudeAdmin; case .chatGPT: .openAIAdmin; case .elevenLabs: .elevenLabs; default: nil }
     }
 }
 
@@ -114,6 +134,18 @@ public struct BilledCost: Equatable, Sendable {
 
     public init(source: UsageSource, day: String, item: String, amount: Double, currency: String) {
         self.source = source; self.day = day; self.item = item; self.amount = amount; self.currency = currency
+    }
+}
+
+/// What is left of a prepaid balance.
+public struct Balance: Equatable, Sendable {
+    public var source: UsageSource
+    public var amount: Double
+    /// Nil when the service counts in credits of its own.
+    public var currency: String?
+    public var capturedAt: Date
+    public init(source: UsageSource, amount: Double, currency: String?, capturedAt: Date) {
+        self.source = source; self.amount = amount; self.currency = currency; self.capturedAt = capturedAt
     }
 }
 

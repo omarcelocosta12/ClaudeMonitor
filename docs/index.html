@@ -53,9 +53,9 @@
   <div class="container">
     <h2>It asks the official tools.<br>It never sees your login.</h2>
     <dl class="claims">
-      <div><dt>No login token</dt><dd>Claude Code, Codex and Google’s Antigravity CLI make their own requests, with the accounts you’re signed in to. ElevenLabs uses an API key, kept in your Mac’s Keychain. <a href="https://github.com/omarcelocosta12/InfinityMonitor/tree/main/Sources/MonitorCore/Providers">Read that code</a></dd></div>
+      <div><dt>No login token</dt><dd>Claude Code, Codex and Google’s Antigravity CLI make their own requests, with the accounts you’re signed in to. Other services, such as ElevenLabs, OpenRouter or DeepL, use an API key, kept in your Mac’s Keychain. <a href="https://github.com/omarcelocosta12/InfinityMonitor/tree/main/Sources/MonitorCore/Providers">Read that code</a></dd></div>
       <div><dt>No browser cookies</dt><dd>The app doesn’t open your browser’s data, so it never asks for Full Disk Access.</dd></div>
-      <div><dt>No telemetry</dt><dd>The app itself contacts only Anthropic and ElevenLabs, and only if you add a key for them.</dd></div>
+      <div><dt>No telemetry</dt><dd>The app itself contacts only the services you add a key for, and the European Central Bank for the euro rate if you want estimates in euros.</dd></div>
     </dl>
   </div>
 </section>
@@ -109,7 +109,7 @@ open dist/InfinityMonitor.app</code></pre>
         <li>macOS 15 or later</li>
         <li>Apple’s Command Line Tools: <code>xcode-select --install</code></li>
         <li>Claude Code, signed in with your Claude subscription</li>
-        <li>Optional: Codex, Antigravity CLI or an ElevenLabs key</li>
+        <li>Optional: Codex, Antigravity CLI or an API key for ElevenLabs, OpenRouter, DeepSeek, Kimi, DeepL or Runway</li>
       </ul>
     </div>
   </div>
@@ -118,7 +118,7 @@ open dist/InfinityMonitor.app</code></pre>
 
 <footer>
   <div class="container foot">
-    <p>An independent project, not affiliated with Anthropic, OpenAI, Google or ElevenLabs. Their names are their trademarks. Every screenshot shows demo data.</p>
+    <p>An independent project, not affiliated with Anthropic, OpenAI, Google, ElevenLabs or any other service named here. Their names are their trademarks. Every screenshot shows demo data.</p>
     <ul>
       <li><a href="https://github.com/omarcelocosta12/InfinityMonitor/blob/main/LICENSE">MIT license</a></li>
       <li><a href="https://github.com/omarcelocosta12/InfinityMonitor/blob/main/SECURITY.md">Security</a></li>

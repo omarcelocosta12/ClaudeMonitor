@@ -40,6 +40,8 @@ enum Theme {
     // Accents.
     static let violet = Color(light: 0x6D3FE0, dark: 0x8259F0)
     static let blue = Color(light: 0x0F84C4, dark: 0x2AA5E8)
+    /// Blue for text. Passes 4.5:1 on the window in both modes.
+    static let link = Color(light: 0x0A62C9, dark: 0x4DA3FF)
     static let accentFill = Color(light: 0x6D3FE0, dark: 0x6F47DC)
 
     // Status. Always paired with an icon or words.
