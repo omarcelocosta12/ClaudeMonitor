@@ -65,7 +65,7 @@ All of them are off until you turn them on in **Settings > Services**.
 
 Google has no official report of Gemini API costs that an app can read, so they are not shown.
 
-OpenAI billing, ElevenLabs and the services in the table after it follow each provider's documentation and are tested against simulated answers, not yet against real accounts.
+ElevenLabs credits are checked against a real account. OpenAI billing, ElevenLabs costs beyond the plan and the services in the table after it follow each provider's documentation and are tested against simulated answers, not yet against real accounts.
 The ChatGPT source follows OpenAI's published protocol and is tested against a simulated Codex, not yet against a real account.
 If it fails for you, please [open an issue](https://github.com/omarcelocosta12/InfinityMonitor/issues).
 
