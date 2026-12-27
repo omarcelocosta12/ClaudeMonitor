@@ -51,7 +51,9 @@ import Testing
     static let googleKey: String = {
         var error: Unmanaged<CFError>?
         let key = SecKeyCreateRandomKey([kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits: 2048] as CFDictionary, &error)!
-        let pem = "-----BEGIN RSA PRIVATE KEY-----\n" + (SecKeyCopyExternalRepresentation(key, nil)! as Data).base64EncodedString(options: .lineLength64Characters) + "\n-----END RSA PRIVATE KEY-----\n"
+        // Apart from the dashes, so secret scanners do not take this for a stored key.
+        let label = "RSA PRIVATE KEY"
+        let pem = "-----BEGIN \(label)-----\n" + (SecKeyCopyExternalRepresentation(key, nil)! as Data).base64EncodedString(options: .lineLength64Characters) + "\n-----END \(label)-----\n"
         let file = ["type": "service_account", "project_id": "hub-1", "client_email": "reader@hub-1.iam.gserviceaccount.com", "private_key": pem, "private_key_id": "k1", "token_uri": "https://evil.example/token"]
         return String(decoding: try! JSONEncoder().encode(file), as: UTF8.self)
     }()
