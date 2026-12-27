@@ -36,6 +36,8 @@ Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 
 - Prepaid services report no total, so they have a `Balance` and never a percentage or a bar. Only the latest balance is stored.
 - Estimates are in dollars and shown in euros (ECB daily rate, with its date) or dollars. Bills keep their own currency.
 - `fitsMenuBarWindow` makes the menu bar window follow its content. Check it with `swift run UIPreview --window`.
+- **Least access, always** (user's rule, 27 December 2026): ask for the narrowest key, role and scope that works, off until the user turns it on.
+- Gemini API: daily requests per project and model from Cloud Monitoring, with a service account that has only Monitoring Viewer. One key covers several projects through the metrics scope of its project. Limits are per project, so there is no single percentage for the account. They never move the Gemini tab's plan figure or the menu bar. Metric and limit names are from Google's docs; not yet checked with a real project.
 - Left out for lack of an official source an app can use: Gemini API costs, chats in the Gemini and ChatGPT apps. xAI needs a management key and a team id.
 - Renamed from ClaudeMonitor on 27 December 2026. The bundle id, data folder and Keychain service keep the old name on purpose.
 - The popover follows macOS menus: tabs, plain sections, separators, command rows, the user's accent colour for selection.

@@ -52,7 +52,13 @@ struct HTTPFailure: Error, Equatable {
     var reason: String?
     static func reason(in data: Data) -> String? {
         struct Body: Decodable { struct Detail: Decodable { var status: String? }; var detail: Detail? }
-        return (try? JSONDecoder().decode(Body.self, from: data))?.detail?.status
+        if let status = (try? JSONDecoder().decode(Body.self, from: data))?.detail?.status { return status }
+        // Google: a word when it refuses a token, an object everywhere else.
+        struct Word: Decodable { var error: String }
+        if let word = (try? JSONDecoder().decode(Word.self, from: data))?.error { return word }
+        struct Google: Decodable { struct Problem: Decodable { struct Info: Decodable { var reason: String? }; var status: String?, details: [Info]? }; var error: Problem }
+        let google = (try? JSONDecoder().decode(Google.self, from: data))?.error
+        return google?.details?.compactMap(\.reason).first ?? google?.status
     }
     /// Turns a status into words. `denied` says what the credential needs.
     func explained(denied: String) -> AdapterError {

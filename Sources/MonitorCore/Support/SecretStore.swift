@@ -10,6 +10,8 @@ public enum Secret: String, CaseIterable, Sendable {
     case kimiKey = "kimi-key"
     case deepLKey = "deepl-key"
     case runwayKey = "runway-key"
+    /// The key of a read-only Google Cloud service account.
+    case geminiAPIKey = "google-monitoring-key"
 }
 
 public protocol SecretReading: Sendable {

@@ -15,6 +15,7 @@ public enum UsageSource: String, CaseIterable, Codable, Sendable {
     case chatGPT = "openai.codex"
     case openAIAdmin = "openai.admin"
     case gemini = "google.antigravity"
+    case geminiAPI = "google.gemini-api"
     case elevenLabs = "elevenlabs.credits"
     case openRouter = "openrouter.credits"
     case deepSeek = "deepseek.balance"
@@ -25,7 +26,7 @@ public enum UsageSource: String, CaseIterable, Codable, Sendable {
     public var scope: UsageScope {
         switch self {
         case .claudeCode, .claudePlan: .device
-        case .claudeAdmin, .openAIAdmin, .chatGPT, .gemini, .elevenLabs, .openRouter, .deepSeek, .kimi, .deepL, .runway: .api
+        case .claudeAdmin, .openAIAdmin, .chatGPT, .gemini, .geminiAPI, .elevenLabs, .openRouter, .deepSeek, .kimi, .deepL, .runway: .api
         }
     }
 }
@@ -46,6 +47,8 @@ public enum Provider: String, CaseIterable, Codable, Sendable, Identifiable {
         switch self { case .claude: .claudePlan; case .chatGPT: .chatGPT; case .gemini: .gemini; case .elevenLabs: .elevenLabs
         case .openRouter: .openRouter; case .deepSeek: .deepSeek; case .kimi: .kimi; case .deepL: .deepL; case .runway: .runway }
     }
+    /// Limits of the paid API that sit beside the plan's and never mix with them.
+    public var apiLimitSource: UsageSource? { self == .gemini ? .geminiAPI : nil }
     /// The API key that connects the service. Nil for services that a tool on this Mac reads.
     public var key: Secret? {
         switch self {

@@ -126,11 +126,7 @@ private struct ServiceSettings: View {
             Section {
                 LimitToggle(provider: .gemini, title: "Antigravity quota", isOn: settings.geminiEnabled,
                             help: "Runs the /usage command of Google's Antigravity CLI (agy), signed in with your Google account. It does not cover chats in the Gemini app.")
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Paid API: Google shows Gemini API costs only on its own pages, so the app cannot read them.").font(.caption11).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    Link("Open AI Studio", destination: URL(string: "https://aistudio.google.com/usage")!).font(.caption11)
-                }
+                GoogleKeyField()
             } header: { Label(Provider.gemini.title, systemImage: Provider.gemini.symbol) }
             Section {
                 KeyField(secret: .elevenLabsKey, title: "API key", hint: "sk_…",
@@ -229,6 +225,39 @@ private struct KeyField: View {
     }
 }
 
+/// Google gives this key as a file, so it is chosen instead of pasted.
+private struct GoogleKeyField: View {
+    @Environment(AppModel.self) private var model
+    @ViewState private var isChoosing = false
+    @ViewState private var problem: String?
+    var body: some View {
+        let isStored = model.storedSecrets.contains(.geminiAPIKey)
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent("Gemini API: read-only key") {
+                if isStored {
+                    HStack {
+                        StatusLine(state: model.snapshot.status(.geminiAPI).state)
+                        Button("Remove", role: .destructive) { Task { problem = await model.removeSecret(.geminiAPIKey) } }
+                    }
+                } else {
+                    Button("Choose File…") { isChoosing = true }.accessibilityLabel("Choose the read-only key of the Gemini API")
+                }
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(isStored ? "The key is in the Keychain. Delete the file you downloaded: the app no longer needs it."
+                     : "Reads today's requests and daily limits from Google Cloud, in every project you add to one metrics scope. Use a service account whose only role is Monitoring Viewer: it cannot spend money or change anything. Costs are not included, because Google shows them only on its own pages.")
+                    .font(.caption11).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Link("How to", destination: URL(string: "https://github.com/omarcelocosta12/InfinityMonitor#gemini-api")!).font(.caption11)
+            }
+            if let problem { ProblemText(problem) }
+        }
+        .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.json]) { result in
+            if case .success(let url) = result { problem = model.saveGoogleKey(at: url) }
+        }
+    }
+}
+
 private struct AlertSettings: View {
     @Environment(AppModel.self) private var model
     @ViewState private var denied = false
@@ -291,7 +320,7 @@ private struct DataSettings: View {
                 FooterText("History holds counts, models, costs and limits. Never the text of your conversations. Keys stay in the macOS Keychain.")
             }
             Section("External connections") {
-                Text("The app contacts only the services you save a key for: Anthropic, OpenAI, ElevenLabs, OpenRouter, DeepSeek, Kimi, DeepL or Runway. Each key goes only to its own service. With estimates in euros, it also reads the public exchange rate of the European Central Bank, without sending anything about you. Other limits are requested by the tools you turn on: Claude Code, Codex and Antigravity. There is no telemetry.")
+                Text("The app contacts only the services you save a key for: Anthropic, OpenAI, Google Cloud, ElevenLabs, OpenRouter, DeepSeek, Kimi, DeepL or Runway. Each key goes only to its own service. With estimates in euros, it also reads the public exchange rate of the European Central Bank, without sending anything about you. Other limits are requested by the tools you turn on: Claude Code, Codex and Antigravity. There is no telemetry.")
                     .font(.body12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }

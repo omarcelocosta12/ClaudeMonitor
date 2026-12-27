@@ -64,6 +64,7 @@ public final class AppModel {
             switch $0 {
             case .claude: true
             case .chatGPT: hasPlan(.chatGPT) || hasBill(.chatGPT)
+            case .gemini: hasPlan(.gemini) || hasAPILimits(.gemini)
             default: hasPlan($0)
             }
         }
@@ -77,6 +78,10 @@ public final class AppModel {
         case .gemini: settings.geminiEnabled
         default: provider.key.map(storedSecrets.contains) ?? false
         }
+    }
+    func hasAPILimits(_ provider: Provider) -> Bool {
+        guard let source = provider.apiLimitSource else { return false }
+        return snapshot.status(source).state != .notConfigured || storedSecrets.contains { $0.source == source }
     }
     func hasBill(_ provider: Provider) -> Bool {
         guard let source = provider.billSource else { return false }
@@ -175,7 +180,7 @@ public final class AppModel {
         if let service { return service }
         let s = MonitorService(store: try MonitorStore(url: MonitorStore.defaultURL()), adapters: [
             ClaudeCodeAdapter(), ClaudePlanAdapter(), AnthropicAdminAdapter(secrets: keychain),
-            ChatGPTAdapter(), OpenAIAdminAdapter(secrets: keychain), GeminiAdapter(), ElevenLabsAdapter(secrets: keychain), DeepLAdapter(secrets: keychain),
+            ChatGPTAdapter(), OpenAIAdminAdapter(secrets: keychain), GeminiAdapter(), GeminiAPIAdapter(secrets: keychain), ElevenLabsAdapter(secrets: keychain), DeepLAdapter(secrets: keychain),
         ] + BalanceAdapter.Service.allCases.map { BalanceAdapter($0, secrets: keychain) })
         service = s
         return s
@@ -193,6 +198,18 @@ public final class AppModel {
             refresh()
             return nil
         } catch { return error.localizedDescription }
+    }
+
+    /// Keeps only the fields the app needs from the key file. The file itself stays where it is, for the user to delete.
+    func saveGoogleKey(at url: URL) -> String? {
+        let opened = url.startAccessingSecurityScopedResource()
+        defer { if opened { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let file = try FileHandle(forReadingFrom: url)
+            defer { try? file.close() }
+            let key = try GoogleServiceAccount(try file.read(upToCount: 65_536) ?? Data()).forKeychain()
+            return saveSecret(key, for: .geminiAPIKey)
+        } catch let e as AdapterError { return e.localizedDescription } catch { return "The file could not be read." }
     }
 
     /// Deletes a credential and the data that came with it.
@@ -241,6 +258,6 @@ public final class AppModel {
 extension Secret {
     var source: UsageSource {
         switch self { case .anthropicAdminKey: .claudeAdmin; case .openAIAdminKey: .openAIAdmin; case .elevenLabsKey: .elevenLabs
-        case .openRouterKey: .openRouter; case .deepSeekKey: .deepSeek; case .kimiKey: .kimi; case .deepLKey: .deepL; case .runwayKey: .runway }
+        case .openRouterKey: .openRouter; case .deepSeekKey: .deepSeek; case .kimiKey: .kimi; case .deepLKey: .deepL; case .runwayKey: .runway; case .geminiAPIKey: .geminiAPI }
     }
 }

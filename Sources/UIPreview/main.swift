@@ -89,7 +89,7 @@ for (name, s) in [("full", Fixtures.full), ("first-use", Fixtures.firstUse)] {
 for (name, s) in [("normal", Fixtures.full), ("critical", Fixtures.critical), ("empty", Fixtures.firstUse)] {
     render("menubar-\(name)") { MenuBarLabel().padding(6).environment(AppModel(snapshot: s, settings: settings)) }
 }
-for (name, p, s) in [("openrouter", Provider.openRouter, Fixtures.everything), ("deepseek", .deepSeek, Fixtures.everything), ("deepl", .deepL, Fixtures.everything), ("stale", .openRouter, Fixtures.staleBalance), ("failed", .openRouter, Fixtures.noBalance), ("elevenlabs-refused", .elevenLabs, Fixtures.refusedElevenLabs)] {
+for (name, p, s) in [("openrouter", Provider.openRouter, Fixtures.everything), ("deepseek", .deepSeek, Fixtures.everything), ("deepl", .deepL, Fixtures.everything), ("stale", .openRouter, Fixtures.staleBalance), ("failed", .openRouter, Fixtures.noBalance), ("gemini-api", .gemini, Fixtures.geminiAPI()), ("gemini-api-only", .gemini, Fixtures.geminiAPI(only: true)), ("gemini-api-refused", .gemini, Fixtures.geminiAPI(only: true, failed: true)), ("elevenlabs-refused", .elevenLabs, Fixtures.refusedElevenLabs)] {
     let c = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.all.\(name)")!)
     c.provider = p
     c.menuBarProviders = [.claude, .openRouter, .runway]

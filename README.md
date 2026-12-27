@@ -63,11 +63,23 @@ All of them are off until you turn them on in **Settings > Services**.
 | Runway | An API key | API credits left. Not the credits of the Runway app |
 | OpenAI and Anthropic paid APIs | An admin key of your organization | What the provider billed this month |
 
-Google has no official report of Gemini API costs that an app can read, so they are not shown.
-
 ElevenLabs credits are checked against a real account. OpenAI billing, ElevenLabs costs beyond the plan and the services in the table after it follow each provider's documentation and are tested against simulated answers, not yet against real accounts.
 The ChatGPT source follows OpenAI's published protocol and is tested against a simulated Codex, not yet against a real account.
 If it fails for you, please [open an issue](https://github.com/omarcelocosta12/InfinityMonitor/issues).
+
+### Gemini API
+
+Google applies the daily limits of the Gemini API to each project, not to the account. Infinity Monitor shows every project you choose, with one read-only key:
+
+1. In [Google Cloud](https://console.cloud.google.com/projectcreate), create an empty project for monitoring, or pick one you have. Turn on its [Cloud Monitoring API](https://console.cloud.google.com/apis/library/monitoring.googleapis.com).
+2. In its [Monitoring settings](https://console.cloud.google.com/monitoring/settings), under **Google Cloud Projects**, choose **Add projects** and select the projects whose Gemini API you use. Add new projects here later.
+3. In the same project, create a [service account](https://console.cloud.google.com/iam-admin/serviceaccounts) with a single role: **Monitoring Viewer**. It can read metrics of these projects. It cannot call Gemini, spend money or change anything.
+4. Open the service account, then **Keys > Add key > Create new key > JSON**.
+5. In **Settings > Services > Gemini**, choose that file. The app keeps the key in the Keychain. Then delete the file.
+
+To disconnect, remove the key in the app and delete it in Google Cloud. The app reads every 15 minutes. Google includes [1 million time series a month](https://cloud.google.com/stackdriver/pricing) at no charge for each billing account, shared with anything else that reads your metrics.
+
+Costs are not shown: Google has no official report of Gemini API costs that a key like this can read. This source is tested against simulated answers, not yet against a real project.
 
 ## Where the numbers come from
 
@@ -77,6 +89,7 @@ If it fails for you, please [open an issue](https://github.com/omarcelocosta12/I
 | Session and week, percent used | Your whole account | `claude -p /usage` from the installed Claude Code | Turning it on in the app and being signed in to Claude Code |
 | Codex limits | Your ChatGPT plan | `codex app-server`, `account/rateLimits/read` | Turning it on |
 | Gemini quota | Your Google account | `agy -p /usage` | Turning it on |
+| Gemini API requests | Your Google Cloud projects | Cloud Monitoring API, `timeSeries.list`, `monitoring.read` scope | Adding a key |
 | ElevenLabs credits | Your ElevenLabs account | `GET /v1/user/subscription` | An API key |
 | Balances | Your account in that service | OpenRouter `GET /credits`, DeepSeek `GET /user/balance`, Kimi `GET /users/me/balance`, Runway `GET /v1/organization` | An API key |
 | DeepL characters | Your API plan | `GET /v2/usage` | An API key |

@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import Testing
 @testable import MonitorCore
 
@@ -45,6 +46,66 @@ import Testing
         await #expect(throws: AdapterError("This is not an admin key")) {
             try await OpenAIAdminAdapter(secrets: FakeSecrets(values: [.openAIAdminKey: "k"]), http: server.client).collect(into: store, configuration: .init(), now: testNow)
         }
+    }
+    /// A key made for this test and used nowhere else.
+    static let googleKey: String = {
+        var error: Unmanaged<CFError>?
+        let key = SecKeyCreateRandomKey([kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits: 2048] as CFDictionary, &error)!
+        let pem = "-----BEGIN RSA PRIVATE KEY-----\n" + (SecKeyCopyExternalRepresentation(key, nil)! as Data).base64EncodedString(options: .lineLength64Characters) + "\n-----END RSA PRIVATE KEY-----\n"
+        let file = ["type": "service_account", "project_id": "hub-1", "client_email": "reader@hub-1.iam.gserviceaccount.com", "private_key": pem, "private_key_id": "k1", "token_uri": "https://evil.example/token"]
+        return String(decoding: try! JSONEncoder().encode(file), as: UTF8.self)
+    }()
+    static func series(_ project: String, _ model: String, _ value: Int) -> String {
+        #"{"metric":{"labels":{"model":"\#(model)","limit_name":"GenerateRequestsPerDayPerProjectPerModel"}},"resource":{"type":"generativelanguage.googleapis.com/Location","labels":{"resource_container":"\#(project)"}},"points":[{"value":{"int64Value":"\#(value)"}}]}"#
+    }
+    @Test func geminiAPIReadsEveryProjectWithOneKey() async throws {
+        let server = FakeServer { url in
+            if url.host() == "oauth2.googleapis.com" { return (200, #"{"access_token":"short-lived"}"#) }
+            let filter = url.query(percentEncoded: false)!
+            guard filter.contains("generate_content_free_tier_requests") else { return (200, "{}") }
+            if filter.contains("/limit") { return (200, "{\"timeSeries\":[\(Self.series("shop", "pro", 100)),\(Self.series("blog", "pro", 100)),\(Self.series("blog", "flash", 0))]}") }
+            if filter.contains("pageToken=p2") { return (200, "{\"timeSeries\":[\(Self.series("blog", "pro", 10)),\(Self.series("blog", "flash", 7))]}") }
+            return (200, "{\"timeSeries\":[\(Self.series("shop", "pro", 80))],\"nextPageToken\":\"p2\"}")
+        }
+        let store = try MonitorStore(inMemory: ()), adapter = GeminiAPIAdapter(secrets: FakeSecrets(values: [.geminiAPIKey: Self.googleKey]), http: server.client)
+        #expect(try await adapter.collect(into: store, configuration: .init(), now: testNow) == .connected)
+        let s = try store.snapshot(now: testNow, statuses: [:]), l = s.currentLimits.filter { $0.source == .geminiAPI }.sorted { $0.percent > $1.percent }
+        // The same model in two projects has two limits. A limit of zero is no limit to measure against.
+        #expect(l.map(\.percent) == [80, 10])
+        #expect(l.map(\.window) == [.other("pro · shop"), .other("pro · blog")])
+        #expect(l.first?.resetsAt == GeminiAPIAdapter.quotaDay(at: testNow).end)
+        // They never pass for the plan's quota.
+        #expect(s.tightestLimit(of: .gemini) == nil)
+        // The key file cannot choose the server, and the key itself is never sent.
+        #expect(Set(server.requests.compactMap { $0.url?.host() }) == ["oauth2.googleapis.com", "monitoring.googleapis.com"])
+        let body = String(decoding: server.requests[0].httpBody!, as: UTF8.self)
+        #expect(!body.contains("PRIVATE"))
+        let claims = body.split(separator: ".")[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        let read = try #require(Data(base64Encoded: claims + String(repeating: "=", count: (4 - claims.count % 4) % 4)))
+        #expect((try JSONSerialization.jsonObject(with: read) as? [String: Any])?["scope"] as? String == "https://www.googleapis.com/auth/monitoring.read")
+        #expect(server.requests.dropFirst().allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer short-lived" && $0.httpMethod == "GET" })
+    }
+    @Test(arguments: [(#"{"error":{"code":403,"status":"PERMISSION_DENIED"}}"#, "Monitoring Viewer"), (#"{"error":{"code":403,"status":"PERMISSION_DENIED","details":[{"reason":"SERVICE_DISABLED"}]}}"#, "Monitoring API is off")])
+    func geminiAPISaysWhatIsMissing(body: String, words: String) async throws {
+        let server = FakeServer { $0.host() == "oauth2.googleapis.com" ? (200, #"{"access_token":"t"}"#) : (403, body) }
+        let error = await #expect(throws: AdapterError.self) {
+            _ = try await GeminiAPIAdapter(secrets: FakeSecrets(values: [.geminiAPIKey: Self.googleKey]), http: server.client).collect(into: try MonitorStore(inMemory: ()), configuration: .init(), now: testNow)
+        }
+        let message = error?.localizedDescription ?? ""
+        #expect(message.contains(words))
+        #expect(ConnectionState.failed(message).isKeyProblem)
+    }
+    @Test func onlyAServiceAccountKeyIsAccepted() throws {
+        for bad in ["not json", "{}", #"{"type":"authorized_user","client_id":"x","refresh_token":"y"}"#, Self.googleKey.replacingOccurrences(of: "hub-1\"", with: "../x\"")] {
+            #expect(throws: AdapterError.self) { try GoogleServiceAccount(Data(bad.utf8)) }
+        }
+        let kept = try GoogleServiceAccount(Data(Self.googleKey.utf8)).forKeychain()
+        #expect(!kept.contains("evil"))
+        _ = try GoogleServiceAccount(Data(kept.utf8)).assertion(scope: "s", now: testNow)
+    }
+    @Test func googleDaysStartAtMidnightInCalifornia() {
+        let day = GeminiAPIAdapter.quotaDay(at: try! Date("2026-12-27T07:59:00Z", strategy: .iso8601))
+        #expect(day.start == (try! Date("2026-12-26T08:00:00Z", strategy: .iso8601)) && day.duration == 86400)
     }
     @Test(arguments: [("invalid_api_key", 401, "recognize"), ("missing_permissions", 401, "read access"), ("missing_permissions", 403, "read access"), ("other", 401, "Key rejected")])
     func elevenLabsSaysWhyTheKeyWasRefused(reason: String, status: Int, words: String) async throws {

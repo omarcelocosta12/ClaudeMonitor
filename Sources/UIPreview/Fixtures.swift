@@ -85,6 +85,18 @@ enum Fixtures {
         s.statuses[.elevenLabs] = .init(state: .failed("The key works, but it needs read access to User. Turn it on in ElevenLabs."))
         return s
     }
+    static func geminiAPI(only: Bool = false, failed: Bool = false) -> DashboardSnapshot {
+        var s = services
+        if only { s.limits.removeAll { $0.source == .gemini }; s.statuses[.gemini] = nil }
+        s.statuses[.geminiAPI] = failed ? .init(state: .failed("The key works, but it needs the Monitoring Viewer role in this project.")) : ok
+        guard !failed else { return s }
+        for (project, model, used, total) in [("shop-app", "gemini-3-pro", 212, 250), ("shop-app", "gemini-3-flash", 340, 1500), ("portfolio", "gemini-3-flash", 96, 1500)] where !only || project == "shop-app" {
+            var l = limit(.geminiAPI, .other(only ? model : "\(model) · \(project)"), Double(used) / Double(total) * 100, hours: 9.5)
+            l.kind = "\(project)|\(model)"; l.amount = .init(used: used, total: total)
+            s.limits.append(l)
+        }
+        return s
+    }
     static var staleBalance: DashboardSnapshot { var s = everything; s.statuses[.openRouter] = .init(state: .failed("Key rejected")); return s }
     static var noBalance: DashboardSnapshot { var s = staleBalance; s.balances.removeAll { $0.source == .openRouter }; return s }
     /// Plans plus the paid APIs.

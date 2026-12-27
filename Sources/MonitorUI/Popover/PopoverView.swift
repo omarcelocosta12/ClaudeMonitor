@@ -68,6 +68,10 @@ public struct PopoverView: View {
                         EstimatedValue(snapshot: model.snapshot).inset()
                     }
                 }
+                if let source = provider.apiLimitSource, model.hasAPILimits(provider) {
+                    Separator()
+                    APILimits(source: source, provider: provider, snapshot: model.snapshot, settings: model.settings, now: now, openSettings: openSettings).inset()
+                }
                 if let source = provider.billSource, model.hasBill(provider) {
                     Separator()
                     Bill(source: source, snapshot: model.snapshot).inset()
@@ -157,7 +161,7 @@ private struct ServiceHeader: View {
                         .help("The model of the latest Claude Code response on this Mac.")
                     Text(latest.inUse ? "in use" : "last used \(Format.ago(latest.at, from: now))").font(.body12).foregroundStyle(Theme.secondary)
                 } else {
-                    Text(hasPlan ? provider.headline : "Paid API").font(.menuTitle)
+                    Text(hasPlan ? provider.headline : provider == .gemini ? "Gemini API" : "Paid API").font(.menuTitle)
                 }
                 Spacer()
                 let balances = snapshot.balances(of: provider)
@@ -170,7 +174,7 @@ private struct ServiceHeader: View {
                 }
             }
             HStack {
-                Text(hasPlan ? provider.scope : "From your API organization")
+                Text(hasPlan ? provider.scope : provider == .gemini ? "From your Google Cloud projects" : "From your API organization")
                 Spacer()
                 Text(isRefreshing ? "Refreshing…" : age).monospacedDigit()
             }
@@ -181,7 +185,7 @@ private struct ServiceHeader: View {
 
     /// The age of the limits, not of the last read of the transcripts, which happens far more often.
     private var age: String {
-        let read = snapshot.currentLimits(of: provider).map(\.capturedAt).max() ?? snapshot.balances(of: provider).first?.capturedAt ?? snapshot.status(hasPlan ? provider.limitSource : provider.billSource ?? provider.limitSource).lastSuccess
+        let read = snapshot.currentLimits(of: provider).map(\.capturedAt).max() ?? snapshot.balances(of: provider).first?.capturedAt ?? snapshot.status(hasPlan ? provider.limitSource : provider.billSource ?? provider.apiLimitSource ?? provider.limitSource).lastSuccess
         return read.map { "Updated \(Format.ago($0, from: now))" } ?? (hasPlan && !provider.isPrepaid ? "No limits yet" : "Not read yet")
     }
 }
@@ -230,6 +234,46 @@ private struct Limits: View {
         case .noData(let m), .failed(let m): m
         case .connected: "The last period ended. Refresh to see the new one."
         }
+    }
+}
+
+/// Daily requests of an API: how many in all, then one row per project and model used today, because each has a limit of its own. The closest to its limit comes first.
+private struct APILimits: View {
+    static let most = 4
+    var source: UsageSource
+    var provider: Provider
+    var snapshot: DashboardSnapshot
+    var settings: AppSettings
+    var now: Date
+    var openSettings: () -> Void
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let limits = snapshot.currentLimits.filter { $0.source == source }.sorted { ($1.percent, $0.kind) < ($0.percent, $1.kind) }
+        let state = snapshot.status(source).state
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: Theme.Space.m) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(model.hasPlan(provider) ? "\(source.title) requests today" : "Requests today").font(.cardTitle)
+                    if let note = note(state, limits) { Text(note).font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true) }
+                }
+                Spacer(minLength: 0)
+                if state.isKeyProblem { Button("Check Key…") { model.settingsTab = .services; openSettings() }.buttonStyle(PillButtonStyle()) }
+            }
+            ForEach(limits.prefix(Self.most)) { LimitSection(limit: $0, tint: provider.tint, severity: .init(percent: $0.percent, warn: settings.warnPercent, critical: settings.criticalPercent), now: now) }
+            if limits.count > Self.most { Text("\(limits.count - Self.most) more, further from their limit").font(.caption11).foregroundStyle(Theme.secondary) }
+        }
+    }
+    private func note(_ state: ConnectionState, _ limits: [LimitReading]) -> String? {
+        switch state {
+        case .failed(let why): why
+        case .noData(let why) where limits.isEmpty: why
+        case .notConfigured: "Reading for the first time."
+        case .connected, .noData: limits.isEmpty ? "A new day has begun. Refresh to see it." : total(limits)
+        }
+    }
+    private func total(_ limits: [LimitReading]) -> String {
+        let projects = Set(limits.map { $0.kind.prefix { $0 != "|" } }).count
+        return "\(Format.full(limits.reduce(0) { $0 + ($1.amount?.used ?? 0) })) against daily limits, in \(projects == 1 ? "1 project" : "\(projects) projects")"
     }
 }
 
