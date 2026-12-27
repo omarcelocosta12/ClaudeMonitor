@@ -1,4 +1,4 @@
-# ClaudeMonitor
+# Infinity Monitor
 
 Native macOS menu bar app that shows Claude, ChatGPT (Codex), Gemini (Antigravity) and ElevenLabs limits, plus Claude Code usage.
 Other services came back by decision on 27 December 2026, only through official sources: no cookies, no login tokens, no private endpoints.
@@ -9,7 +9,7 @@ Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 
 
 ## Commands
 - `swift build` / `swift test`
-- `scripts/build-app.sh`: builds `dist/ClaudeMonitor.app` (ad-hoc signed unless `SIGN_IDENTITY` is set)
+- `scripts/build-app.sh`: builds `dist/InfinityMonitor.app` (ad-hoc signed unless `SIGN_IDENTITY` is set)
 - `swift run UIPreview previews`: renders every view and state to PNG
 
 ## Rules
@@ -30,7 +30,8 @@ Swift 6 (strict concurrency), SwiftUI, Swift Charts, GRDB, Swift Testing. macOS 
 - **Real values first.** The popover shows only reported or counted values: account limits (whole account, from Claude), Claude Code on this Mac
   (counted from transcripts, always labelled as this Mac) and the API bill if there is one. Estimates live only in analytics.
 - Token figures lead with new tokens (`TokenCounts.new`). Cache reads are about 95% of the total and always shown apart.
-- The menu bar shows what is left of the tightest limit (session or week, not single-model limits); the bars show what is used. It follows one service, Claude unless the user picks another.
+- The menu bar shows what is left of the week for up to three services the user picks (first two connected by default), as one template image. ElevenLabs has no week, so it shows credits.
+- Renamed from ClaudeMonitor on 27 December 2026. The bundle id, data folder and Keychain service keep the old name on purpose.
 - The popover follows macOS menus: tabs, plain sections, separators, command rows, the user's accent colour for selection.
 - Every service except Claude Code transcripts is off until the user turns it on. Turning one off deletes its data.
 - No logos of the services, only SF Symbols. Screenshots in `docs/` use fixture data, never a real account.

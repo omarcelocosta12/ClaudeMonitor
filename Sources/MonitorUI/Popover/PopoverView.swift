@@ -287,7 +287,7 @@ private struct Commands: View {
             if model.providers.count == 1 { Button("Add a Service…", action: openSettings).buttonStyle(MenuRowStyle(symbol: "plus.circle")) }
             Button("Refresh", action: model.refresh).buttonStyle(MenuRowStyle(symbol: "arrow.clockwise", key: "⌘R")).keyboardShortcut("r").disabled(model.isRefreshing)
             Button("Settings…", action: openSettings).buttonStyle(MenuRowStyle(symbol: "gearshape", key: "⌘,")).keyboardShortcut(",")
-            Button("Quit ClaudeMonitor") { NSApplication.shared.terminate(nil) }.buttonStyle(MenuRowStyle(symbol: "power", key: "⌘Q")).keyboardShortcut("q")
+            Button("Quit Infinity Monitor") { NSApplication.shared.terminate(nil) }.buttonStyle(MenuRowStyle(symbol: "power", key: "⌘Q")).keyboardShortcut("q")
         }
         .padding(.horizontal, 6).padding(.vertical, 6)
     }

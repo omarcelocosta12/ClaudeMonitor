@@ -32,8 +32,8 @@ public final class AppSettings {
     public var geminiEnabled: Bool { didSet { defaults.set(geminiEnabled, forKey: "geminiEnabled") } }
     /// The open tab.
     public var provider: Provider { didSet { defaults.set(provider.rawValue, forKey: "provider") } }
-    /// The service whose tightest limit the menu bar follows.
-    public var menuBarProvider: Provider { didSet { defaults.set(menuBarProvider.rawValue, forKey: "menuBarProvider") } }
+    /// The services the user picked for the menu bar. Nil until they choose.
+    public var menuBarProviders: [Provider]? { didSet { defaults.set(menuBarProviders?.map(\.rawValue), forKey: "menuBarProviders") } }
     public var notificationsEnabled: Bool { didSet { defaults.set(notificationsEnabled, forKey: "notificationsEnabled") } }
     public var warnPercent: Double { didSet { defaults.set(warnPercent, forKey: "warnPercent") } }
     public var criticalPercent: Double { didSet { defaults.set(criticalPercent, forKey: "criticalPercent") } }
@@ -50,7 +50,7 @@ public final class AppSettings {
         chatGPTEnabled = defaults.bool(forKey: "chatGPTEnabled")
         geminiEnabled = defaults.bool(forKey: "geminiEnabled")
         provider = defaults.string(forKey: "provider").flatMap(Provider.init) ?? .claude
-        menuBarProvider = defaults.string(forKey: "menuBarProvider").flatMap(Provider.init) ?? .claude
+        menuBarProviders = defaults.stringArray(forKey: "menuBarProviders")?.compactMap(Provider.init)
         notificationsEnabled = defaults.bool(forKey: "notificationsEnabled")
         warnPercent = defaults.object(forKey: "warnPercent") as? Double ?? 80
         criticalPercent = defaults.object(forKey: "criticalPercent") as? Double ?? 95

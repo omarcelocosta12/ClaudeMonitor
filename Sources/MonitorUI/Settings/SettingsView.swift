@@ -37,16 +37,22 @@ private struct GeneralSettings: View {
                 Picker("Appearance", selection: $settings.appearance) { ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0) } }
                 VStack(alignment: .leading, spacing: 4) {
                     Picker("Menu bar percentage", selection: $settings.menuBarValue) { ForEach(MenuBarValue.allCases) { Text($0.title).tag($0) } }
-                    if model.providers.count > 1 {
-                        Picker("Menu bar service", selection: $settings.menuBarProvider) { ForEach(model.providers) { Text($0.title).tag($0) } }
-                    }
-                    Text("Follows the tightest limit, session or week.").font(.caption11).foregroundStyle(.secondary)
+                    Text("Of the week. ElevenLabs has no weekly limit, so it shows the plan's credits.").font(.caption11).foregroundStyle(.secondary)
                 }
                 Toggle("Open at login", isOn: Binding(get: { atLogin }, set: { on in
                     problem = model.setOpensAtLogin(on)
                     atLogin = model.opensAtLogin
                 }))
                 if let problem { ProblemText(problem) }
+            }
+            if model.providers.count > 1, settings.menuBarValue != .hidden {
+                Section {
+                    let shown = model.menuBarProviders
+                    ForEach(model.providers) { p in
+                        Toggle(isOn: Binding(get: { shown.contains(p) }, set: { model.setInMenuBar(p, $0) })) { Label(p.title, systemImage: p.symbol) }
+                            .disabled(!shown.contains(p) && shown.count >= Provider.menuBarMaximum)
+                    }
+                } header: { Text("In the menu bar") } footer: { FooterText("Choose up to \(Provider.menuBarMaximum). Every connected service keeps its tab.") }
             }
             Section {
                 Picker("Refresh every", selection: $settings.refreshMinutes) {

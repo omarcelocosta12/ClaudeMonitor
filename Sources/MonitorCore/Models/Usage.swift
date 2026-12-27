@@ -28,6 +28,13 @@ public enum UsageSource: String, CaseIterable, Codable, Sendable {
 public enum Provider: String, CaseIterable, Codable, Sendable, Identifiable {
     case claude, chatGPT, gemini, elevenLabs
     public var id: String { rawValue }
+
+    public static let menuBarMaximum = 3
+    /// The services in the menu bar, in tab order. Before the user chooses, the first two connected.
+    public static func inMenuBar(chosen: [Provider]?, connected: [Provider]) -> [Provider] {
+        guard let chosen else { return Array(connected.prefix(2)) }
+        return Array(connected.filter(chosen.contains).prefix(menuBarMaximum))
+    }
     /// Where the service's limits come from.
     public var limitSource: UsageSource {
         switch self { case .claude: .claudePlan; case .chatGPT: .chatGPT; case .gemini: .gemini; case .elevenLabs: .elevenLabs }

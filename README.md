@@ -1,17 +1,19 @@
-# ClaudeMonitor
+# Infinity Monitor
 
 A native macOS menu bar app that shows what is left of your Claude, ChatGPT (Codex), Gemini and ElevenLabs limits, plus Claude Code tokens and history.
 It never sees your login: no login token, no browser cookies, no telemetry.
 
-**[See what it does](https://omarcelocosta12.github.io/ClaudeMonitor/)**
+**[See what it does](https://omarcelocosta12.github.io/InfinityMonitor/)**
 
-![ClaudeMonitor open, showing 37% left this week, with the headline "Know what's left before Claude stops"](docs/images/overview.webp)
+![Infinity Monitor open, showing 37% left this week, with the headline "Know what's left before your AI stops"](docs/images/overview.webp)
+
+![The menu bar with three services: Claude 37%, Gemini 92% and ElevenLabs 61% left](docs/images/menu-bar.webp)
 
 | Light or dark, like your Mac | Colours change as a limit gets close |
 |---|---|
 | ![The Gemini tab in light mode: session 32% used, week 8%](docs/images/light.webp) | ![The popover near the limits: session 97% in red, week 84% in amber](docs/images/near-limit.webp) |
 
-- **In the menu bar:** what is left of your session or week, whichever runs out first.
+- **In the menu bar:** what is left of the week for each service, up to three of your choice.
 - **In the popover:** a tab per service with its limits and reset times. Claude adds the model in use and today's Claude Code activity on this Mac.
 - **Alerts:** optional, at the levels you choose.
 
@@ -28,14 +30,14 @@ It never sees your login: no login token, no browser cookies, no telemetry.
 Requires macOS 15 or later and the Xcode Command Line Tools (`xcode-select --install`). Xcode is not needed.
 
 ```bash
-git clone https://github.com/omarcelocosta12/ClaudeMonitor.git
+git clone https://github.com/omarcelocosta12/InfinityMonitor.git
 ```
 
 ```bash
-cd ClaudeMonitor && scripts/build-app.sh
+cd InfinityMonitor && scripts/build-app.sh
 ```
 
-The app is created at `dist/ClaudeMonitor.app`. Move it to Applications and open it. It only appears in the menu bar.
+The app is created at `dist/InfinityMonitor.app`. Move it to Applications and open it. It only appears in the menu bar.
 
 To see session and weekly limits, you need [Claude Code](https://code.claude.com/docs) signed in with your subscription:
 
@@ -56,7 +58,7 @@ All of them are off until you turn them on in **Settings > Services**.
 | ElevenLabs | An API key that can read the user | Credits of your plan |
 
 The ChatGPT source follows OpenAI's published protocol and is tested against a simulated Codex, not yet against a real account.
-If it fails for you, please [open an issue](https://github.com/omarcelocosta12/ClaudeMonitor/issues).
+If it fails for you, please [open an issue](https://github.com/omarcelocosta12/InfinityMonitor/issues).
 
 ## Where the numbers come from
 
@@ -69,7 +71,7 @@ If it fails for you, please [open an issue](https://github.com/omarcelocosta12/C
 | ElevenLabs credits | Your ElevenLabs account | `GET /v1/user/subscription` | An API key |
 | Anthropic usage and billed cost | Your API organization | Usage and Cost API | An admin key |
 
-The menu bar shows what is left of the tightest limit, session or week, of one service: Claude, unless you choose another in Settings. Limits for a single model appear only in the popover and analytics.
+The menu bar shows what is left of the week for up to three services, chosen in **Settings > General**. ElevenLabs has no weekly limit, so it shows the credits left in the plan. Limits for a single model appear only in the popover and analytics.
 
 **New tokens** are input, output and cache writes. Every response also reads the whole conversation again from the cache, which adds up to far
 more tokens at a much lower price. The app shows those cache reads separately, and includes them in the estimated cost.
@@ -108,7 +110,7 @@ database and prints the totals.
 
 - `Sources/MonitorCore`: models, storage and one adapter per source (`UsageAdapter`).
 - `Sources/MonitorUI`: theme, components, popover, analytics and settings.
-- `Sources/ClaudeMonitor`: the app.
+- `Sources/InfinityMonitor`: the app.
 
 ### Maintenance
 

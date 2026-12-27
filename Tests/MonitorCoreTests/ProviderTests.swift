@@ -24,6 +24,19 @@ import Testing
         // Other services never move Claude's figure.
         #expect(s.tightestLimit == nil)
     }
+    @Test func theMenuBarShowsTheWeekOfUpToThreeServices() {
+        func l(_ s: UsageSource, _ w: LimitReading.Window, _ p: Double) -> LimitReading { .init(source: s, kind: "\(w)", window: w, percent: p, resetsAt: nil, capturedAt: testNow) }
+        let s = DashboardSnapshot(generatedAt: testNow, limits: [l(.claudePlan, .session, 90), l(.claudePlan, .weekly, 20), l(.elevenLabs, .other("Credits"), 40)])
+        #expect(s.menuBarLimit(of: .claude)?.percent == 20)
+        #expect(s.menuBarLimit(of: .elevenLabs)?.percent == 40)
+        #expect(s.menuBarLimit(of: .gemini) == nil)
+        let all = Provider.allCases
+        #expect(Provider.inMenuBar(chosen: nil, connected: all) == [.claude, .chatGPT])
+        #expect(Provider.inMenuBar(chosen: all, connected: all).count == 3)
+        #expect(Provider.inMenuBar(chosen: [.gemini, .claude], connected: all) == [.claude, .gemini])
+        #expect(Provider.inMenuBar(chosen: [.gemini], connected: [.claude]) == [])
+        #expect(Provider.inMenuBar(chosen: [], connected: all) == [])
+    }
     @Test func sourcesStayOffUntilTurnedOn() async throws {
         let dir = try TempDir(), store = try MonitorStore(inMemory: ())
         let bin = try tool(dir, "never", "touch \"\(dir.url.path)/ran\"\n")

@@ -2,9 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>app.claudemonitor.mac</string>
-<key>CFBundleName</key><string>ClaudeMonitor</string>
-<key>CFBundleDisplayName</key><string>ClaudeMonitor</string>
-<key>CFBundleExecutable</key><string>ClaudeMonitor</string>
+<key>CFBundleName</key><string>Infinity Monitor</string>
+<key>CFBundleDisplayName</key><string>Infinity Monitor</string>
+<key>CFBundleExecutable</key><string>InfinityMonitor</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>__VERSION__</string>

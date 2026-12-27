@@ -13,6 +13,7 @@ public protocol SecretReading: Sendable {
 /// Credentials in the login Keychain. They exist nowhere else: not in preferences, the database or logs.
 public struct KeychainStore: SecretReading {
     private let service: String
+    /// Keeps the app's first identifier, so saved keys survive the change of name.
     public init(service: String = "app.claudemonitor.mac") { self.service = service }
 
     private func query(_ secret: Secret) -> [CFString: Any] {
@@ -37,7 +38,7 @@ public struct KeychainStore: SecretReading {
         if status == errSecItemNotFound {
             var q = query(secret)
             q[kSecValueData] = data
-            q[kSecAttrLabel] = "ClaudeMonitor"
+            q[kSecAttrLabel] = "Infinity Monitor"
             q[kSecAttrSynchronizable] = false
             status = SecItemAdd(q as CFDictionary, nil)
         }

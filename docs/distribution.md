@@ -9,10 +9,10 @@ The app is distributed outside the Mac App Store: it needs to read other apps' f
 3. Notarization credentials saved in the Keychain. The command asks for the app-specific password:
 
 ```bash
-xcrun notarytool store-credentials claudemonitor --apple-id "YOUR_APPLE_ID" --team-id "YOUR_TEAM_ID"
+xcrun notarytool store-credentials infinitymonitor --apple-id "YOUR_APPLE_ID" --team-id "YOUR_TEAM_ID"
 ```
 
-4. A decision on the name. "Claude" is a trademark of Anthropic: get legal advice before selling an app called ClaudeMonitor.
+4. A trademark search for "Infinity Monitor" in the countries where you sell it.
 
 ## Each release
 
@@ -20,7 +20,7 @@ xcrun notarytool store-credentials claudemonitor --apple-id "YOUR_APPLE_ID" --te
 SIGN_IDENTITY="Developer ID Application: NAME (TEAMID)" VERSION=1.0.0 scripts/release.sh
 ```
 
-The script runs the tests, builds, signs with the hardened runtime, notarizes, staples the ticket and creates `dist/ClaudeMonitor-1.0.0.zip`.
+The script runs the tests, builds, signs with the hardened runtime, notarizes, staples the ticket and creates `dist/InfinityMonitor-1.0.0.zip`.
 It does not publish anything.
 
 ## Making the repository public
@@ -29,11 +29,11 @@ It does not publish anything.
 2. Make it public. From here on, anyone can see and copy the code:
 
 ```bash
-gh repo edit omarcelocosta12/ClaudeMonitor --visibility public --accept-visibility-change-consequences
+gh repo edit omarcelocosta12/InfinityMonitor --visibility public --accept-visibility-change-consequences
 ```
 
 3. Turn on private vulnerability reporting, which `SECURITY.md` relies on and only public repositories have:
 
 ```bash
-gh api -X PUT repos/omarcelocosta12/ClaudeMonitor/private-vulnerability-reporting
+gh api -X PUT repos/omarcelocosta12/InfinityMonitor/private-vulnerability-reporting
 ```

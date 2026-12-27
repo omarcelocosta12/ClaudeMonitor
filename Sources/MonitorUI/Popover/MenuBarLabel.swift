@@ -1,19 +1,48 @@
 import AppKit
 import SwiftUI
 
-/// Menu bar item: a gauge of the tightest limit, plus a figure when wanted. By default both show what is left, like a battery.
+/// Menu bar item: the symbol of each chosen service with what is left of its week. A plain gauge when there is nothing to show.
 public struct MenuBarLabel: View {
     @Environment(AppModel.self) private var model
     public init() {}
     public var body: some View {
-        let limit = model.headline, choice = model.settings.menuBarValue
-        HStack(spacing: 4) {
-            Image(nsImage: Self.icon(percent: limit.map { choice == .used ? $0.percent : $0.remainingPercent }))
-            if let limit, choice != .hidden {
-                Text(choice == .used ? Format.percent(limit.percent) : "\(Format.percent(limit.remainingPercent)) left").monospacedDigit()
+        let choice = model.settings.menuBarValue
+        let items = choice == .hidden ? [] : model.menuBarProviders.compactMap { p in model.snapshot.menuBarLimit(of: p).map { (provider: p, limit: $0) } }
+        Group {
+            if items.isEmpty {
+                Image(nsImage: Self.icon(percent: model.snapshot.menuBarLimit(of: .claude)?.remainingPercent))
+            } else {
+                Image(nsImage: Self.strip(items.map { ($0.provider.symbol, Format.percent(choice == .used ? $0.limit.percent : $0.limit.remainingPercent)) }))
             }
         }
-        .accessibilityLabel(limit.map { "ClaudeMonitor, \(Format.percent($0.remainingPercent)) left, \($0.title.lowercased()) limit" } ?? "ClaudeMonitor")
+        .accessibilityLabel(items.isEmpty ? "Infinity Monitor" : "Infinity Monitor. " + items.map {
+            "\($0.provider.title), \(Format.percent($0.limit.remainingPercent)) left, \($0.limit.title.lowercased())"
+        }.joined(separator: ". "))
+    }
+
+    /// One image, because macOS draws only the first image of a menu bar label.
+    static func strip(_ items: [(symbol: String, text: String)]) -> NSImage {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.black]
+        let parts = items.map { item in
+            (icon: NSImage(systemSymbolName: item.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 12, weight: .semibold)) ?? NSImage(),
+             text: NSAttributedString(string: item.text, attributes: attributes))
+        }
+        let gap: CGFloat = 3, between: CGFloat = 9, height: CGFloat = 18
+        let width = parts.reduce(0) { $0 + $1.icon.size.width + gap + $1.text.size().width } + between * CGFloat(max(0, parts.count - 1))
+        let image = NSImage(size: NSSize(width: ceil(width), height: height), flipped: false) { _ in
+            var x: CGFloat = 0
+            for p in parts {
+                p.icon.draw(in: NSRect(x: x, y: (height - p.icon.size.height) / 2, width: p.icon.size.width, height: p.icon.size.height))
+                x += p.icon.size.width + gap
+                let size = p.text.size()
+                p.text.draw(at: NSPoint(x: x, y: (height - size.height) / 2))
+                x += size.width + between
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 
     /// Template image, so macOS colors it for light, dark and tinted menu bars.

@@ -113,6 +113,11 @@ public struct DashboardSnapshot: Equatable, Sendable {
         return (main.isEmpty ? all : main).max { $0.percent < $1.percent }
     }
 
+    /// What the menu bar shows: the week, or the only limit there is for services without one.
+    public func menuBarLimit(of provider: Provider) -> LimitReading? {
+        currentLimits(of: provider).first { $0.window == .weekly } ?? tightestLimit(of: provider)
+    }
+
     public func currentLimits(of provider: Provider) -> [LimitReading] { currentLimits.filter { $0.source == provider.limitSource } }
 
     public var currentLimits: [LimitReading] { limits.filter { !$0.isExpired(at: generatedAt) } }

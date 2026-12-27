@@ -4,7 +4,7 @@ import MonitorUI
 import SwiftUI
 
 @main
-struct ClaudeMonitorApp: App {
+struct InfinityMonitorApp: App {
     private let model: AppModel
 
     init() {
@@ -20,7 +20,7 @@ struct ClaudeMonitorApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("ClaudeMonitor", id: "analytics") {
+        Window("Infinity Monitor", id: "analytics") {
             AnalyticsView().environment(model)
         }
         .defaultSize(width: 1080, height: 740)

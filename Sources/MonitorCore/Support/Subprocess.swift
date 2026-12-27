@@ -11,7 +11,7 @@ enum Subprocess {
 
     /// An empty folder, so no tool picks up a project's files or settings.
     static func workingDirectory() throws -> URL {
-        let dir = FileManager.default.temporaryDirectory.appending(path: "ClaudeMonitor-cli", directoryHint: .isDirectory)
+        let dir = FileManager.default.temporaryDirectory.appending(path: "InfinityMonitor-cli", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

@@ -11,7 +11,7 @@ public struct ChatGPTAdapter: UsageAdapter {
     let binaries: [URL]
 
     static let requests = Data(#"""
-        {"id":0,"method":"initialize","params":{"clientInfo":{"name":"claudemonitor","title":"ClaudeMonitor","version":"1"}}}
+        {"id":0,"method":"initialize","params":{"clientInfo":{"name":"infinitymonitor","title":"Infinity Monitor","version":"1"}}}
         {"method":"initialized"}
         {"id":1,"method":"account/rateLimits/read"}
 

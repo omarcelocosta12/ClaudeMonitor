@@ -66,5 +66,9 @@ for (name, s) in [("full", Fixtures.full), ("first-use", Fixtures.firstUse)] {
 for (name, s) in [("normal", Fixtures.full), ("critical", Fixtures.critical), ("empty", Fixtures.firstUse)] {
     render("menubar-\(name)") { MenuBarLabel().padding(6).environment(AppModel(snapshot: s, settings: settings)) }
 }
+let three = AppSettings(defaults: UserDefaults(suiteName: "InfinityMonitor.preview.three")!)
+three.menuBarProviders = [.claude, .gemini, .elevenLabs]
+render("menubar-three") { MenuBarLabel().padding(6).environment(AppModel(snapshot: Fixtures.services, settings: three)) }
+render("settings-menubar") { SettingsView(tab: .general).environment(AppModel(snapshot: Fixtures.services, settings: three)) }
 for tab in SettingsView.Tab.allCases { render("settings-\(tab.rawValue)") { SettingsView(tab: tab).environment(AppModel(snapshot: Fixtures.firstUse, settings: settings)) } }
 try capture()

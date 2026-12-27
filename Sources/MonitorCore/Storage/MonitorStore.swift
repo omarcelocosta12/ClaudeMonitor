@@ -18,6 +18,7 @@ public final class MonitorStore: Sendable {
     private let db: any DatabaseWriter
     public let url: URL?
 
+    /// The folder keeps the app's first name, ClaudeMonitor, so nobody loses their history.
     public static func defaultURL() throws -> URL {
         let dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             .appending(path: "ClaudeMonitor", directoryHint: .isDirectory)

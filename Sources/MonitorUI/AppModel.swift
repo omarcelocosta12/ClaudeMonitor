@@ -45,8 +45,12 @@ public final class AppModel {
         isLive = false
     }
 
-    /// The limit shown in the menu bar.
-    public var headline: LimitReading? { snapshot.tightestLimit(of: providers.contains(settings.menuBarProvider) ? settings.menuBarProvider : .claude) }
+    /// The services shown in the menu bar.
+    var menuBarProviders: [Provider] { Provider.inMenuBar(chosen: settings.menuBarProviders, connected: providers) }
+    func setInMenuBar(_ provider: Provider, _ on: Bool) {
+        let now = menuBarProviders.filter { $0 != provider }
+        settings.menuBarProviders = on ? now + [provider] : now
+    }
 
     /// Services with a tab: Claude always, the others once the user connects them.
     var providers: [Provider] {
