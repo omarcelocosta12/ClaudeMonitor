@@ -27,7 +27,7 @@ It never sees your login: no login token, no browser cookies, no telemetry.
 
 ## Status
 
-*Updated on 27 December 2026.*
+*Updated on 28 December 2026, version 0.4.0.*
 
 **Working.** Checked with real accounts on an Apple silicon Mac:
 
@@ -42,12 +42,9 @@ It never sees your login: no login token, no browser cookies, no telemetry.
 - ChatGPT limits through Codex
 - What OpenAI and Anthropic billed for their paid APIs, and ElevenLabs costs beyond the plan
 - Balances of OpenRouter, DeepSeek, Kimi and Runway, and DeepL characters
+- Daily requests of the Gemini API in your Google Cloud projects, with a read-only key
 - Alerts: the rules are tested, their delivery by macOS is not
 - Intel Macs: not tested yet
-
-**Coming next.** Not in this version yet:
-
-- Daily requests of the Gemini API in all your Google Cloud projects, with a read-only key
 
 **Not possible for now:** message limits of the ChatGPT and Gemini chat apps, and Gemini API costs. We found no official way for an app to read them.
 
