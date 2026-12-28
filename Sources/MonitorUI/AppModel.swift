@@ -212,6 +212,17 @@ public final class AppModel {
         } catch let e as AdapterError { return e.localizedDescription } catch { return "The file could not be read." }
     }
 
+    /// Lets macOS ask for permission to read a saved key. This is the only place that can show that dialog.
+    func allowKeyAccess(for source: UsageSource) async {
+        guard isLive, let secret = storedSecrets.first(where: { $0.source == source }) else { return }
+        let keychain = keychain
+        // On its own thread, because it waits for the user.
+        let allowed = await withCheckedContinuation { done in
+            DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: (try? keychain.requestAccess(to: secret)) != nil) }
+        }
+        if allowed { refresh() }
+    }
+
     /// Deletes a credential and the data that came with it.
     func removeSecret(_ secret: Secret) async -> String? {
         do {

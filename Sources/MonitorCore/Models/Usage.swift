@@ -215,6 +215,9 @@ public enum ConnectionState: Equatable, Sendable {
         guard case .failed(let why) = self else { return false }
         return why.localizedCaseInsensitiveContains("key")
     }
+    static let keyAccessMessage = "macOS needs your permission to use this key."
+    /// The key is saved, but this build may not read it yet. A button can ask.
+    public var needsKeyAccess: Bool { self == .failed(Self.keyAccessMessage) }
 }
 
 public struct SourceStatus: Equatable, Sendable {

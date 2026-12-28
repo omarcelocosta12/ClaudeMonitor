@@ -180,6 +180,17 @@ private struct SourceRow: View {
     }
 }
 
+/// Shown only while macOS keeps a saved key from this build.
+private struct AllowButton: View {
+    var source: UsageSource
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if model.snapshot.status(source).state.needsKeyAccess {
+            Button("Allow…") { Task { await model.allowKeyAccess(for: source) } }.help("macOS asks for your Mac password. Choose Always Allow.")
+        }
+    }
+}
+
 private struct KeyField: View {
     var secret: Secret
     var title: String
@@ -198,6 +209,7 @@ private struct KeyField: View {
                 LabeledContent(title) {
                     HStack {
                         StatusLine(state: model.snapshot.status(secret.source).state)
+                        AllowButton(source: secret.source)
                         Button("Remove", role: .destructive) { Task { problem = await model.removeSecret(secret) } }
                     }
                 }
@@ -237,6 +249,7 @@ private struct GoogleKeyField: View {
                 if isStored {
                     HStack {
                         StatusLine(state: model.snapshot.status(.geminiAPI).state)
+                        AllowButton(source: .geminiAPI)
                         Button("Remove", role: .destructive) { Task { problem = await model.removeSecret(.geminiAPIKey) } }
                     }
                 } else {

@@ -146,6 +146,7 @@ not what you pay, and the app says so next to it. It can be in euros, at the dai
 - The database holds counts, models, costs and limits. It never holds the text of your conversations.
 - The app does not read or store your logins. Claude Code, Codex and Antigravity request the limits themselves, with the accounts you are signed in to there.
 - API keys are optional and stay in the macOS Keychain. The app contacts a service only if you add a key for it, and each key goes only to its own service.
+- A build without an Apple signature looks like a new app to macOS each time you update. If a tab says that macOS needs your permission, click **Allow…**, then **Always Allow** in the macOS dialog. The app never opens that dialog by itself, and never sees your Mac password. A key that was read stays in memory until you quit the app.
 - With estimates in euros, the default where the Mac's region uses the euro, the app reads the public exchange rate from `www.ecb.europa.eu`. It sends nothing about you. Choose US dollars to avoid it.
 - The app is not sandboxed: it needs to read `~/.claude` and run `claude`, `codex` and `agy`.
 - There is no telemetry.

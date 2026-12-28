@@ -206,8 +206,11 @@ private struct Limits: View {
             if limits.isEmpty, balance == nil { prompt(state) }
             ForEach(limits) { LimitSection(limit: $0, tint: provider.tint, severity: .init(percent: $0.percent, warn: settings.warnPercent, critical: settings.criticalPercent), now: now) }
             if let read = limits.map(\.capturedAt).max() ?? balance?.capturedAt, case .failed(let why) = state {
-                Label("\(why.hasSuffix(".") ? why : why + ".") Values from \(Format.ago(read, from: now)).", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: Theme.Space.m) {
+                    Label("\(why.hasSuffix(".") ? why : why + ".") Values from \(Format.ago(read, from: now)).", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+                    if state.isKeyProblem { Spacer(minLength: 0); KeyButton(state: state, source: provider.limitSource, openSettings: openSettings) }
+                }
             }
         }
     }
@@ -222,7 +225,7 @@ private struct Limits: View {
             if state == .notConfigured, provider == .claude {
                 Button("Turn On") { Task { await model.setEnabled(.claude, true) } }.buttonStyle(PillButtonStyle(prominent: true)).disabled(model.isRefreshing)
             } else if state.isKeyProblem {
-                Button("Check Key…") { model.settingsTab = .services; openSettings() }.buttonStyle(PillButtonStyle())
+                KeyButton(state: state, source: provider.limitSource, openSettings: openSettings)
             } else {
                 Button("Try Again", action: model.refresh).buttonStyle(PillButtonStyle()).disabled(model.isRefreshing)
             }
@@ -233,6 +236,22 @@ private struct Limits: View {
         case .notConfigured: provider == .claude ? "Asks the installed Claude Code. Uses no tokens." : "Reading for the first time."
         case .noData(let m), .failed(let m): m
         case .connected: "The last period ended. Refresh to see the new one."
+        }
+    }
+}
+
+/// What solves a problem with a key: the permission of macOS, or a look at the key itself.
+private struct KeyButton: View {
+    var state: ConnectionState
+    var source: UsageSource
+    var openSettings: () -> Void
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if state.needsKeyAccess {
+            Button("Allow…") { Task { await model.allowKeyAccess(for: source) } }.buttonStyle(PillButtonStyle(prominent: true)).fixedSize()
+                .help("macOS asks for your Mac password. Choose Always Allow.").accessibilityLabel("Allow the app to use this key")
+        } else {
+            Button("Check Key…") { model.settingsTab = .services; openSettings() }.buttonStyle(PillButtonStyle()).fixedSize()
         }
     }
 }
@@ -257,7 +276,7 @@ private struct APILimits: View {
                     if let note = note(state, limits) { Text(note).font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true) }
                 }
                 Spacer(minLength: 0)
-                if state.isKeyProblem { Button("Check Key…") { model.settingsTab = .services; openSettings() }.buttonStyle(PillButtonStyle()) }
+                if state.isKeyProblem { KeyButton(state: state, source: source, openSettings: openSettings) }
             }
             ForEach(limits.prefix(Self.most)) { LimitSection(limit: $0, tint: provider.tint, severity: .init(percent: $0.percent, warn: settings.warnPercent, critical: settings.criticalPercent), now: now) }
             if limits.count > Self.most { Text("\(limits.count - Self.most) more, further from their limit").font(.caption11).foregroundStyle(Theme.secondary) }
@@ -397,7 +416,12 @@ private struct Bill: View {
                 if !billed.isEmpty { Text(Format.money(billed)).font(.cardTitle).monospacedDigit() }
             }
             Group {
-                if case .failed(let why) = state { Label(why, systemImage: "exclamationmark.triangle.fill") }
+                if case .failed(let why) = state {
+                    HStack(spacing: Theme.Space.m) {
+                        Label(why, systemImage: "exclamationmark.triangle.fill")
+                        if state.needsKeyAccess { Spacer(minLength: 0); KeyButton(state: state, source: source, openSettings: {}) }
+                    }
+                }
                 else if state != .connected { Text("Reading for the first time.") }
                 else if billed.isEmpty { Text("No costs reported this month.") }
                 else {
@@ -410,7 +434,7 @@ private struct Bill: View {
             }
             .font(.caption11).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: state.needsKeyAccess ? .contain : .combine)
         .help(isExtra ? "Usage-based cost reported by ElevenLabs."
               : "Cost reported by \(source == .openAIAdmin ? "OpenAI" : "Anthropic") for your API organization, per UTC day. Today may be incomplete. Tokens include cache reads.")
     }

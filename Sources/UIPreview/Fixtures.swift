@@ -85,6 +85,13 @@ enum Fixtures {
         s.statuses[.elevenLabs] = .init(state: .failed("The key works, but it needs read access to User. Turn it on in ElevenLabs."))
         return s
     }
+    /// A new build that macOS does not let read the saved keys yet.
+    static func locked(_ source: UsageSource, empty: Bool = false) -> DashboardSnapshot {
+        var s = source == .openAIAdmin ? paidAPI : everything
+        s.statuses[source] = .init(state: .failed("macOS needs your permission to use this key."))
+        if empty { s.limits.removeAll { $0.source == source }; s.balances.removeAll { $0.source == source }; s.billed.removeAll { $0.source == source } }
+        return s
+    }
     static func geminiAPI(only: Bool = false, failed: Bool = false) -> DashboardSnapshot {
         var s = services
         if only { s.limits.removeAll { $0.source == .gemini }; s.statuses[.gemini] = nil }
